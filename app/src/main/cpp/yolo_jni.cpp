@@ -1,3 +1,4 @@
+// Adapted from madeye/ad-skipper (MIT License); see THIRD_PARTY_LICENSES/MAD-EYE-MIT-LICENSE.txt.
 #include <jni.h>
 #include <android/bitmap.h>
 #include <android/log.h>
