@@ -31,7 +31,7 @@ final class Rules {
         String s=norm(raw);
         return s.contains("install")||s.contains("download")||s.contains("buy")||s.contains("purchase")
             ||s.contains("open now")||s.equals("open")||s.contains("get app")||s.contains("play now")
-            ||s.contains("yukle")||s.contains("indir")||s.contains("satın")||s.contains("satın al")
+            ||s.contains("yukle")||s.contains("indir")||s.contains("satin")||s.contains("satin al")
             ||s.contains("devam et")||s.equals("oyna")||s.equals("allow")||s.equals("accept");
     }
     static boolean adId(String raw){
