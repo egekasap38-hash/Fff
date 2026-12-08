@@ -29,6 +29,22 @@ final class Vision {
      * playable/app-install ads. It is constrained to the top-right corner;
      * OCR/ad-context gating and two-frame stability are enforced by AdService.
      */
+    private static float armSignal(int[] g,int w,int x,int y,int r,int dx,int dy){
+        float sum=0f;int count=0;
+        for(int t=2;t<=r;t++){
+            int px=x+dx*t,py=y+dy*t;
+            int center=g[py*w+px];
+            int n1=g[(py+dy)*w+(px-dx)];
+            int n2=g[(py-dy)*w+(px+dx)];
+            sum+=center-(n1+n2)*.5f;count++;
+        }
+        return count==0?0f:sum/count;
+    }
+    /**
+     * Detects the very small, low-contrast close X used by some full-screen
+     * playable/app-install ads. It is constrained to the top-right corner;
+     * OCR/ad-context gating and two-frame stability are enforced by AdService.
+     */
     private static Hit findFaintTopRight(int[] g,int w,int h){
         int x0=Math.max(4,(int)(w*.88f)),x1=w-4;
         int y0=4,y1=Math.min(h-4,Math.max(12,(int)(h*.10f)));
@@ -37,24 +53,15 @@ final class Vision {
             int sy=Math.max(y0,r+1),ey=Math.min(y1,h-r-2);
             for(int y=sy;y<ey;y++){
                 for(int x=Math.max(x0,r+1);x<x1-r;x++){
-                    float[] arms=new float[4];
-                    int[][] dirs={{1,1},{-1,1},{1,-1},{-1,-1}};
-                    for(int a=0;a<4;a++){
-                        int dx=dirs[a][0],dy=dirs[a][1];float sum=0f;int count=0;
-                        for(int t=2;t<=r;t++){
-                            int px=x+dx*t,py=y+dy*t;
-                            int center=g[py*w+px];
-                            int n1=g[(py+dy)*w+(px-dx)];
-                            int n2=g[(py-dy)*w+(px+dx)];
-                            sum+=center-(n1+n2)*.5f;count++;
-                        }
-                        arms[a]=count==0?0f:sum/count;
-                    }
+                    float a0=armSignal(g,w,x,y,r,1,1);
+                    float a1=armSignal(g,w,x,y,r,-1,1);
+                    float a2=armSignal(g,w,x,y,r,1,-1);
+                    float a3=armSignal(g,w,x,y,r,-1,-1);
                     int positive=0,negative=0;float pos=0f,neg=0f;
-                    for(float a:arms){
-                        if(a>=4f){positive++;pos+=a;}
-                        else if(a<=-4f){negative++;neg-=a;}
-                    }
+                    if(a0>=4f){positive++;pos+=a0;}else if(a0<=-4f){negative++;neg-=a0;}
+                    if(a1>=4f){positive++;pos+=a1;}else if(a1<=-4f){negative++;neg-=a1;}
+                    if(a2>=4f){positive++;pos+=a2;}else if(a2<=-4f){negative++;neg-=a2;}
+                    if(a3>=4f){positive++;pos+=a3;}else if(a3<=-4f){negative++;neg-=a3;}
                     int aligned=Math.max(positive,negative);
                     if(aligned<4)continue;
                     float score=(positive>=negative?pos:neg)/4f;
