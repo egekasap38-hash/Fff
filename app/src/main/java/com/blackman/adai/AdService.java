@@ -165,7 +165,7 @@ public class AdService extends AccessibilityService {
         int type=e.getEventType();
         long now=SystemClock.elapsedRealtime();
         if(type==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED||type==AccessibilityEvent.TYPE_WINDOWS_CHANGED
-            ||(type==AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED&&now-lastWindowChangeAt>1600))
+            ||(type==AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED&&now-lastWindowChangeAt>6000))
             lastWindowChangeAt=now;
     }
     @Override public void onInterrupt(){reset();}
@@ -326,7 +326,7 @@ public class AdService extends AccessibilityService {
                 if(!session.isEmpty()&&pending&&now-lastAction>1000){
                     Store.increment(this,"closed");Store.log(this,"Ad dismissed: marker disappeared after BACK/tap");reset();return;
                 }
-                boolean splashWindow=now-targetEnteredAt<45000;
+                boolean splashWindow=now-targetEnteredAt<12000;
                 boolean recentWindow=now-lastWindowChangeAt<3500;
                 boolean smallTree=s.visited<90&&now-lastShot>3500;
                 if(splashWindow||recentWindow||smallTree)requestVision(pkg,root.getWindowId());
