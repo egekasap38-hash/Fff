@@ -63,11 +63,14 @@ final class Vision {
         Pattern action=Pattern.compile("(?i)(?:skip|close|atla|kapat|reklam|remaining|kalan|跳过|关闭)[^0-9]{0,24}([0-9]{1,2})\\s*(?:s|sec|secs|seconds?|sn|saniye|秒)?");
         Pattern simple=Pattern.compile("(?i)^([0-9]{1,2})\\s*(?:s|sec|secs|seconds?|sn|saniye|秒)\\b.*$");
         Pattern clock=Pattern.compile("^([0-9]{1,2}):([0-5][0-9])$");
+        Pattern clockAction=Pattern.compile("(?i)(?:skip|close|atla|kapat|reklam|remaining|kalan)[^0-9]{0,24}([0-9]{1,2}):([0-5][0-9])");
         for(String line:raw.split("\\n")){
-            String s=plain(line).trim();Matcher m=action.matcher(s);
+            String s=plain(line).trim();Matcher m=clockAction.matcher(s);
+            if(m.find()){int n=parse(m.group(1))*60+parse(m.group(2));if(n>=0&&n<=60)return n;}
+            m=clock.matcher(s);if(m.matches()){int n=parse(m.group(1))*60+parse(m.group(2));if(n>=0&&n<=60)return n;}
+            m=action.matcher(s);
             if(m.find()){int n=parse(m.group(1));if(n>=0)return n;}
             m=simple.matcher(s);if(m.matches()){int n=parse(m.group(1));if(n>=0)return n;}
-            m=clock.matcher(s);if(m.matches()){int n=parse(m.group(1))*60+parse(m.group(2));if(n>=0&&n<=60)return n;}
         }
         return -1;
     }
