@@ -1,14 +1,66 @@
 package com.blackman.adai;
 import java.util.Locale;
 import java.util.regex.Pattern;
+
 final class Rules {
- static String norm(CharSequence s){return s==null?"":s.toString().trim().toLowerCase(Locale.ROOT).replace('ı','i');}
- static final Pattern COUNT=Pattern.compile("(?i)\\b[1-9][0-9]?\\s*(?:seconds?|secs?|saniye|sn)\\b|\\b(?:skip|close|kapat|geç|gec|remaining|kalan)\\b[^0-9]{0,20}[1-9][0-9]?\\s*s?\\s*$|^0[0-9]:[0-5][0-9]$");
- static boolean countdown(String s){return COUNT.matcher(s).find()&&!s.equals("00:00");}
- static boolean adMarker(String s){return s.equals("advertisement")||s.equals("reklam")||s.equals("ad")||s.equals("sponsored")||s.equals("sponsorlu")||s.equals("rewarded ad")||s.equals("video ad")||s.equals("test ad")||s.equals("test reklami")||s.contains("reward granted")||s.contains("ödül kazanildi")||s.contains("ad will close")||s.contains("reklam kapanacak")||s.contains("skip ad in")||s.contains("close ad in");}
- static boolean closeLabel(String s){return s.equals("close ad")||s.equals("dismiss ad")||s.equals("skip ad")||s.equals("reklami kapat")||s.equals("reklami geç")||s.equals("close")||s.equals("dismiss")||s.equals("kapat")||s.equals("done")||s.equals("bitti")||s.equals("×")||s.equals("✕")||s.equals("x");}
- static boolean adId(String s){return s.contains("ad_container")||s.contains("ad_overlay")||s.contains("rewarded_ad")||s.contains("interstitial_ad")||s.contains("ad_countdown")||s.contains("ad_view");}
- static boolean closeId(String s){return s.endsWith("/ad_close_button")||s.endsWith("/ad_close")||s.endsWith("/close_ad")||s.endsWith("/close_ad_button")||s.endsWith("/interstitial_close_button");}
- static boolean redirect(String p){return p.equals("com.android.vending")||p.equals("com.android.chrome")||p.equals("org.mozilla.firefox")||p.equals("com.sec.android.app.sbrowser")||p.equals("com.microsoft.emmx")||p.equals("com.brave.browser")||p.equals("com.opera.browser")||p.equals("com.mi.globalbrowser")||p.equals("com.android.browser");}
- static boolean eligible(boolean marker,boolean countdown,boolean candidate,int stable,long since){return marker&&!countdown&&candidate&&stable>=2&&since>=1500;}
+    private Rules(){}
+    static String norm(CharSequence s){
+        return s==null?"":s.toString().trim().toLowerCase(Locale.ROOT).replace('ı','i')
+            .replace('ş','s').replace('ğ','g').replace('ü','u').replace('ö','o').replace('ç','c');
+    }
+    private static final Pattern COUNT=Pattern.compile(
+        "(?i)(?:skip|close|atla|kapat|reklam|remaining|kalan|跳过|关闭)[^0-9]{0,24}[0-9]{1,2}\\\\s*(?:s|sec|seconds?|sn|saniye|秒)?|^[0-9]{1,2}\\\\s*(?:s|sec|seconds?|sn|saniye|秒)$|^0[0-9]:[0-5][0-9]$");
+    static boolean countdown(String s){return COUNT.matcher(norm(s)).find()&&!norm(s).equals("00:00");}
+    static boolean adMarker(String raw){
+        String s=norm(raw);
+        return s.equals("advertisement")||s.equals("reklam")||s.equals("ad")||s.equals("sponsored")
+            ||s.equals("sponsorlu")||s.equals("rewarded ad")||s.equals("video ad")||s.equals("test ad")
+            ||s.equals("reklamli")||s.contains("reward granted")||s.contains("odul kazanildi")
+            ||s.contains("ad will close")||s.contains("reklam kapanacak")||s.contains("skip ad in")
+            ||s.contains("close ad in")||s.equals("广告");
+    }
+    static boolean closeLabel(String raw){
+        String s=norm(raw);
+        return s.equals("close ad")||s.equals("dismiss ad")||s.equals("skip ad")||s.equals("skip video")
+            ||s.equals("reklami kapat")||s.equals("reklami gec")||s.equals("atla")||s.equals("skip")
+            ||s.equals("close")||s.equals("dismiss")||s.equals("kapat")||s.equals("done")||s.equals("bitti")
+            ||s.equals("x")||s.equals("×")||s.equals("✕")||s.equals("✖")
+            ||s.equals("跳过")||s.equals("关闭")||s.equals("跳过广告")||s.equals("关闭广告");
+    }
+    static boolean dangerousLabel(String raw){
+        String s=norm(raw);
+        return s.contains("install")||s.contains("download")||s.contains("buy")||s.contains("purchase")
+            ||s.contains("open now")||s.equals("open")||s.contains("get app")||s.contains("play now")
+            ||s.contains("yukle")||s.contains("indir")||s.contains("satın")||s.contains("satın al")
+            ||s.contains("devam et")||s.equals("oyna")||s.equals("allow")||s.equals("accept");
+    }
+    static boolean adId(String raw){
+        String s=norm(raw);
+        return s.contains("ad_container")||s.contains("ad_overlay")||s.contains("rewarded_ad")
+            ||s.contains("interstitial_ad")||s.contains("ad_countdown")||s.contains("ad_view")
+            ||s.contains("ad_close")||s.contains("tt_splash")||s.contains("pangle")||s.contains("gdt")
+            ||s.contains("ksad")||s.contains("mbridge")||s.contains("unityads")||s.contains("applovin");
+    }
+    static boolean closeId(String raw){
+        String s=norm(raw);
+        return s.endsWith("/ad_close_button")||s.endsWith("/ad_close")||s.endsWith("/close_ad")
+            ||s.endsWith("/close_ad_button")||s.endsWith("/interstitial_close_button")
+            ||s.endsWith("/tt_splash_skip_btn")||s.endsWith("/iv_close")||s.endsWith("/btn_skip")
+            ||s.endsWith("/tv_skip")||s.endsWith("/layout_skip")||s.endsWith("/mjumpbtn")
+            ||s.endsWith("/close_button");
+    }
+    static boolean sdkMarker(String id,String className){
+        String a=norm(id),b=norm(className);
+        return adId(a)||b.contains("adactivity")||b.contains("splashad")||b.contains("interstitial")
+            ||b.contains("rewardedad")||b.contains("adview")||b.contains("pangle")||b.contains("mbridge")
+            ||b.contains("applovin")||b.contains("unityads")||b.contains("ksad");
+    }
+    static boolean redirect(String p){
+        return p.equals("com.android.vending")||p.equals("com.android.chrome")||p.equals("org.mozilla.firefox")
+            ||p.equals("com.sec.android.app.sbrowser")||p.equals("com.microsoft.emmx")||p.equals("com.brave.browser")
+            ||p.equals("com.opera.browser")||p.equals("com.mi.globalbrowser")||p.equals("com.android.browser");
+    }
+    static boolean eligible(boolean marker,boolean countdown,boolean candidate,int stable,long since){
+        return marker&&!countdown&&candidate&&stable>=2&&since>=1200;
+    }
 }
