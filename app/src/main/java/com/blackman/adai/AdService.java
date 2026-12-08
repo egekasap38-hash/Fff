@@ -47,7 +47,7 @@ public class AdService extends AccessibilityService {
         SharedPreferences p=Store.prefs(this);
         if(stopped||!p.getBoolean("enabled",false)||!p.getBoolean("vision",true)||!pkg.equals(p.getString("target","")))return false;
         AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null)return false;
-        Scan q=new Scan();
+        Scan q=new Scan();q.rules=RuleStore.forPackage(this,pkg);
         try{
             if(root.getWindowId()!=window||!pkg.equals(String.valueOf(root.getPackageName())))return false;
             inspect(root,q,0,pkg);
@@ -189,6 +189,7 @@ public class AdService extends AccessibilityService {
         AccessibilityNodeInfo close;
         int score,visited,customX=-1,customY=-1;
         String key="";
+        java.util.List<RuleStore.Rule> rules=java.util.Collections.emptyList();
     }
     private void inspect(AccessibilityNodeInfo n,Scan s,int depth,String pkg){
         if(n==null||depth>35||s.visited++>1600)return;
@@ -197,7 +198,7 @@ public class AdService extends AccessibilityService {
             String t=Rules.norm(n.getText()),d=Rules.norm(n.getContentDescription());
             String id=Rules.norm(n.getViewIdResourceName()),cls=Rules.norm(n.getClassName());
             boolean sdk=Rules.sdkMarker(id,cls);
-            boolean custom=RuleStore.matches(this,pkg,id,t,d);
+            boolean custom=RuleStore.matches(s.rules,id,t,d);
             s.marker|=Rules.adMarker(t)||Rules.adMarker(d)||Rules.adId(id)||sdk||custom;
             s.countdown|=Rules.countdown(t)||Rules.countdown(d);
             boolean label=Rules.closeLabel(t)||Rules.closeLabel(d)||Rules.closeId(id);
@@ -250,6 +251,7 @@ public class AdService extends AccessibilityService {
             }
             if(targetEnteredAt==0){targetEnteredAt=now;lastWindowChangeAt=now;}
             if(!redirectPackage.isEmpty()){Store.log(this,"Returned to selected application");redirectPackage="";}
+            s.rules=RuleStore.forPackage(this,pkg);
             inspect(root,s,0,pkg);
             if(s.password){reset();return;}
             if(s.countdown){
@@ -263,7 +265,7 @@ public class AdService extends AccessibilityService {
                 }
                 lastAd=now;
                 if(s.close==null){
-                    float[] coord=RuleStore.coordinate(this,pkg);
+                    float[] coord=RuleStore.coordinate(s.rules);
                     if(coord!=null){
                         int w=getResources().getDisplayMetrics().widthPixels,hh=getResources().getDisplayMetrics().heightPixels;
                         s.customCoordinate=true;s.customX=Math.round(coord[0]*w);s.customY=Math.round(coord[1]*hh);
