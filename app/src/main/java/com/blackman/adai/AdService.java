@@ -156,7 +156,7 @@ public class AdService extends AccessibilityService {
     @Override protected void onServiceConnected(){
         stopped=false;Store.prefs(this).edit().putBoolean("connected",true).apply();
         Store.log(this,"Service connected");
-        try{yolo=new YoloSkipDetector(this);if(yolo.isReady())yolo.warmUp();else Store.log(this,"YOLO unavailable; OCR/template fallback active");}
+        try{yolo=new YoloSkipDetector(this);if(yolo.isReady()&&Store.prefs(this).getBoolean("vision",true)&&Store.prefs(this).getBoolean("yolo",true))yolo.warmUp();else Store.log(this,"YOLO unavailable or disabled; OCR/template fallback active");}
         catch(Throwable t){Store.log(this,"YOLO init unavailable: "+t.getClass().getSimpleName());}
         h.removeCallbacks(tick);h.post(tick);
     }
