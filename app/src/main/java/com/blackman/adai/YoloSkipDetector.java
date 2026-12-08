@@ -9,7 +9,6 @@ import java.io.File;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 
 /** Small local YOLO11n detector; ncnn uses Vulkan when safe and CPU otherwise. */
 final class YoloSkipDetector {
@@ -31,7 +30,8 @@ final class YoloSkipDetector {
     void warmUp(){if(isReady())worker.execute(this::ensureInit);}
     Vision.Hit findSkipButton(Bitmap source){
         if(!isReady()||source==null)return null;
-        try{return worker.submit((Callable<Vision.Hit>)()->detect(source)).get(8,TimeUnit.SECONDS);}
+        try{return worker.submit((Callable<Vision.Hit>)()->detect(source)).get();}
+        catch(InterruptedException e){Thread.currentThread().interrupt();return null;}
         catch(Throwable t){Store.log(app,"YOLO detect failed: "+t.getClass().getSimpleName());return null;}
     }
     private Vision.Hit detect(Bitmap source){
