@@ -312,7 +312,7 @@ public class AdService extends AccessibilityService {
                     session=pkg;began=now;Store.increment(this,"seen");Store.log(this,"Ad marker / app-specific rule found: "+pkg);
                 }
                 lastAd=now;
-                if(s.close==null){
+                if(s.close==null&&!s.closeConfirmation){
                     float[] coord=RuleStore.coordinate(s.rules);
                     if(coord!=null){
                         int w=getResources().getDisplayMetrics().widthPixels,hh=getResources().getDisplayMetrics().heightPixels;
