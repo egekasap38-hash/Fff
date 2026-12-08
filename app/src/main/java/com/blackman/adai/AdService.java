@@ -102,7 +102,7 @@ public class AdService extends AccessibilityService {
                         image.recycle();visionBusy=false;clearVision();return;
                     }
                     final boolean closeDialog=Vision.closeConfirmation(raw)||((liveState&4)!=0);
-                    boolean evidence=closeDialog||((liveState&1)!=0)||Vision.adContext(raw)||observeCountdown(raw);
+                    boolean evidence=closeDialog||((liveState&1)!=0)||Vision.adContext(raw,image)||observeCountdown(raw);
                     if(!closeDialog&&(timer>0||(liveState&2)!=0)){image.recycle();visionBusy=false;return;}
                     if(!evidence){image.recycle();visionBusy=false;return;}
                     if(closeDialog)visualError("Close-confirmation obstacle detected; looking only for its explicit close choice");
