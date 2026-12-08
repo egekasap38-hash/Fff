@@ -169,7 +169,7 @@ public class AdService extends AccessibilityService {
     }
     private void reset(){
         session=lastCandidate=redirectPackage="";
-        began=lastAd=lastAction=redirectAt=backAt=0;
+        began=lastAd=lastAction=redirectAt=backAt=targetEnteredAt=lastWindowChangeAt=0;
         stable=attempts=redirectTries=0;backTried=pending=closedCandidate=false;
         clearVision();
     }
