@@ -43,16 +43,19 @@ final class RuleStore {
     }
     static int count(Context c,String pkg){return forPackage(c,pkg).size();}
     static boolean matches(Context c,String pkg,String id,String text,String desc){
+        return matches(forPackage(c,pkg),id,text,desc);
+    }
+    static boolean matches(List<Rule> rules,String id,String text,String desc){
         String ni=Rules.norm(id),nt=Rules.norm(text),nd=Rules.norm(desc);
-        for(Rule r:forPackage(c,pkg)){
+        for(Rule r:rules){
             String ri=Rules.norm(r.id),rt=Rules.norm(r.text);
             if(!ri.isEmpty()&&(ni.equals(ri)||ni.endsWith("/"+ri)))return true;
             if(!rt.isEmpty()&&(nt.equals(rt)||nd.equals(rt)||nt.contains(rt)||nd.contains(rt)))return true;
         }
         return false;
     }
-    static float[] coordinate(Context c,String pkg){
-        List<Rule> rules=forPackage(c,pkg);
+    static float[] coordinate(Context c,String pkg){return coordinate(forPackage(c,pkg));}
+    static float[] coordinate(List<Rule> rules){
         for(int i=rules.size()-1;i>=0;i--){Rule r=rules.get(i);if(r.hasCoordinate&&r.x>=0f&&r.x<=1f&&r.y>=0f&&r.y<=1f)return new float[]{r.x,r.y};}
         return null;
     }
