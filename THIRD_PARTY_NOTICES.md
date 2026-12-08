@@ -5,6 +5,7 @@ BlackMan Ad AI remains licensed under GPL-3.0 (see the repository LICENSE).
 ## Bundled / linked build dependencies
 
 - **YOLO11n skip-button model and adapted detector implementation** — sourced from [madeye/ad-skipper](https://github.com/madeye/ad-skipper), revision 2734cb1b3d4c82dc30d909ec6461f5bc3564f7b5, MIT License. The Java post-processing and JNI bridge in this project are adapted for the com.blackman.adai package. Original copyright and permission notice are in THIRD_PARTY_LICENSES/MAD-EYE-MIT-LICENSE.txt.
+- **YOLO training/evaluation materials** — model training workflow and evaluation originate from [madeye/vlm-bench](https://github.com/madeye/vlm-bench), MIT License. Full notice: THIRD_PARTY_LICENSES/VLM-BENCH-MIT-LICENSE.txt.
 - **ncnn Android Vulkan prebuilt** — Tencent ncnn release 20260526, BSD 3-Clause License. Full upstream license and third-party notices are in THIRD_PARTY_LICENSES/NCNN-LICENSE.txt. The build downloads the prebuilt package and links it into the local detector.
 - **Google ML Kit Text Recognition** — com.google.mlkit:text-recognition:16.0.1; distributed under Google's applicable SDK terms. It is used for on-device OCR.
 
