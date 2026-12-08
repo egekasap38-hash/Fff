@@ -279,7 +279,7 @@ public class AdService extends AccessibilityService {
                     stable=0;lastCandidate="";requestVision(pkg,root.getWindowId());return;
                 }
                 if(s.key.equals(lastCandidate))stable++;else{lastCandidate=s.key;stable=1;closedCandidate=false;}
-                if(attempts>=5||closedCandidate){requestVision(pkg,root.getWindowId(),true);return;}
+                if(attempts>=5||closedCandidate){requestVision(pkg,root.getWindowId());return;}
                 if(!Rules.eligible(true,false,true,stable,now-began)||now-lastAction<1600)return;
                 if(p.getBoolean("backFirst",true)&&!backTried){
                     backTried=true;backAt=now;attempts++;lastAction=now;pending=true;
