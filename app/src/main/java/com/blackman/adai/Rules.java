@@ -27,12 +27,40 @@ final class Rules {
             ||s.equals("x")||s.equals("×")||s.equals("✕")||s.equals("✖")
             ||s.equals("跳过")||s.equals("关闭")||s.equals("跳过广告")||s.equals("关闭广告");
     }
+    private static String dialogNorm(String raw){
+        return norm(raw).replaceAll("[^a-z0-9\\u4e00-\\u9fff]+"," ").replaceAll("\\s+"," ").trim();
+    }
+    static boolean closeConfirmationPrompt(String raw){
+        String s=dialogNorm(raw);
+        return s.contains("confirm to close")||s.contains("confirm closing")
+            ||s.contains("are you sure you want to close")||s.contains("do you want to close")
+            ||s.contains("you will not be rewarded")||s.contains("you wont be rewarded")
+            ||s.contains("no reward after closing")||(s.contains("closing this window")&&s.contains("reward"))
+            ||s.contains("close this window")||s.contains("kapatmak istiyor musunuz")
+            ||s.contains("kapatirsan odul")||s.contains("odul kazanamayacaksiniz")
+            ||s.contains("odul alamayacaksiniz");
+    }
+    static boolean closeConfirmationButton(String raw){
+        String s=dialogNorm(raw);
+        return s.equals("close it")||s.equals("close anyway")||s.equals("close window")
+            ||s.equals("close this window")||s.equals("yes close")||s.equals("yes close it")
+            ||s.equals("exit")||s.equals("leave")||s.equals("kapat")||s.equals("evet kapat")
+            ||s.equals("pencereyi kapat")||s.equals("cikis yap")||s.equals("odulsuz kapat");
+    }
+    static boolean stayLabel(String raw){
+        String s=dialogNorm(raw);
+        return s.equals("continue")||s.equals("continue watching")||s.equals("keep watching")
+            ||s.equals("stay")||s.equals("cancel")||s.equals("resume")
+            ||s.equals("devam et")||s.equals("izlemeye devam et")||s.equals("vazgec")||s.equals("iptal");
+    }
     static boolean dangerousLabel(String raw){
         String s=norm(raw);
         return s.contains("install")||s.contains("download")||s.contains("buy")||s.contains("purchase")
             ||s.contains("open now")||s.equals("open")||s.contains("get app")||s.contains("play now")
             ||s.contains("yukle")||s.contains("indir")||s.contains("satin")||s.contains("satin al")
-            ||s.contains("devam et")||s.equals("oyna")||s.equals("allow")||s.equals("accept");
+            ||s.contains("devam et")||s.equals("continue")||s.contains("continue watching")
+            ||s.contains("keep watching")||s.equals("stay")||s.equals("oyna")
+            ||s.equals("allow")||s.equals("accept");
     }
     static boolean adId(String raw){
         String s=norm(raw);
