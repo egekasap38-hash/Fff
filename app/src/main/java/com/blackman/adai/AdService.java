@@ -108,20 +108,24 @@ public class AdService extends AccessibilityService {
                     if(closeDialog)visualError("Close-confirmation obstacle detected; looking only for its explicit close choice");
                     final Text ocrResult=recognized;
                     visionWorker.execute(()->{
-                        Vision.Hit hit=null;
+                        Vision.Hit hit=null;boolean skipCandidate=false;
                         try{
                             if(closeDialog){
                                 hit=Vision.closeConfirmationButton(ocrResult);
                             }else{
-                                hit=Vision.find(image);
-                                if(hit==null&&Store.prefs(this).getBoolean("yolo",true)&&yolo!=null)
+                                boolean installLanding=Vision.installLandingLayout(image);
+                                if(!installLanding&&Store.prefs(this).getBoolean("yolo",true)&&yolo!=null){
                                     hit=yolo.findSkipButton(image);
+                                    skipCandidate=hit!=null;
+                                }
+                                if(hit==null)hit=Vision.find(image);
                             }
                         }catch(Throwable t){visualError("Vision detector error: "+t.getClass().getSimpleName());}
                         final Vision.Hit found=hit;
+                        final boolean foundSkip=skipCandidate;
                         h.post(()->{
                             try{
-                                if(found!=null&&currentSafe(pkg,window))handleVision(pkg,found,closeDialog);
+                                if(found!=null&&currentSafe(pkg,window))handleVision(pkg,found,closeDialog,foundSkip);
                                 else if(closeDialog&&found==null)visualError("Close-confirmation detected, but the explicit Close it button is not readable; waiting safely");
                                 else if(!currentSafe(pkg,window))clearVision();
                             }finally{image.recycle();visionBusy=false;}
@@ -135,7 +139,7 @@ public class AdService extends AccessibilityService {
             image.recycle();visionBusy=false;visualError("OCR unavailable: "+e.getClass().getSimpleName());
         }
     }
-    private void handleVision(String pkg,Vision.Hit hit,boolean closeConfirmation){
+    private void handleVision(String pkg,Vision.Hit hit,boolean closeConfirmation,boolean skipCandidate){
         long now=SystemClock.elapsedRealtime();
         if(!pkg.equals(visualTarget)){clearVision();visualTarget=pkg;}
         if(Math.abs(hit.x-vx)<=16&&Math.abs(hit.y-vy)<=16&&now-visualSeen<5500)visualMatches++;
@@ -147,18 +151,18 @@ public class AdService extends AccessibilityService {
         lastAd=now;
         if(visualMatches<2||now-lastAction<1600||visualAttempts>=2||(visualClick>0&&now-visualClick<5000))return;
         SharedPreferences prefs=Store.prefs(this);
-        if(!closeConfirmation&&prefs.getBoolean("backFirst",true)&&!backTried){
+        if(!closeConfirmation&&!skipCandidate&&prefs.getBoolean("backFirst",true)&&!backTried){
             backTried=true;backAt=now;attempts++;lastAction=now;pending=true;
             performGlobalAction(GLOBAL_ACTION_BACK);
             Store.log(this,"BACK first: visual ad evidence confirmed; waiting before X fallback");
             return;
         }
-        if(!closeConfirmation&&backTried&&now-backAt<900)return;
+        if(!closeConfirmation&&!skipCandidate&&backTried&&now-backAt<900)return;
         visualAttempts++;attempts++;visualClick=lastAction=now;pending=true;closedCandidate=true;nodeGestureTried=true;
         Path path=new Path();path.moveTo(hit.x,hit.y);
         boolean accepted=dispatchGesture(new GestureDescription.Builder()
             .addStroke(new GestureDescription.StrokeDescription(path,0,65)).build(),null,null);
-        Store.log(this,"Visual close tap "+hit.x+","+hit.y+" score="+Math.round(hit.score)+" accepted="+accepted);
+        Store.log(this,(skipCandidate?"Visual SKIP tap ":"Visual close tap ")+hit.x+","+hit.y+" score="+Math.round(hit.score)+" accepted="+accepted);
     }
 
     private final Runnable tick=new Runnable(){
@@ -202,7 +206,7 @@ public class AdService extends AccessibilityService {
     }
 
     private static final class Scan {
-        boolean marker,countdown,password,customCoordinate,closeConfirmation;
+        boolean marker,countdown,password,customCoordinate,closeConfirmation,skipCandidate;
         AccessibilityNodeInfo close,confirmClose;
         int score,confirmScore,visited,customX=-1,customY=-1;
         String key="";
@@ -210,7 +214,7 @@ public class AdService extends AccessibilityService {
     }
     private void finishScan(Scan s){
         if(!s.closeConfirmation)return;
-        s.marker=true;
+        s.marker=true;s.skipCandidate=false;
         if(s.confirmClose!=null){
             if(s.close!=null)s.close.recycle();
             s.close=AccessibilityNodeInfo.obtain(s.confirmClose);
@@ -247,6 +251,7 @@ public class AdService extends AccessibilityService {
                     s.confirmClose=AccessibilityNodeInfo.obtain(n);s.confirmScore=cs;
                 }
             }
+            boolean skip=Rules.skipLabel(t)||Rules.skipLabel(d);
             boolean label=Rules.closeLabel(t)||Rules.closeLabel(d)||Rules.closeId(id);
             if(n.isEnabled()&&(label||custom)&&!Rules.dangerousLabel(t)&&!Rules.dangerousLabel(d)){
                 Rect b=new Rect();n.getBoundsInScreen(b);
@@ -256,12 +261,12 @@ public class AdService extends AccessibilityService {
                 boolean edge=b.centerY()<hh*.30f||b.centerY()>hh*.72f||b.centerX()>w*.78f||b.centerX()<w*.12f;
                 boolean explicitId=Rules.closeId(id);
                 boolean adText=t.contains("ad")||t.contains("reklam")||d.contains("ad")||d.contains("reklam");
-                int score=explicitId?130:(custom?120:(adText?105:(edge?85:0)));
+                int score=skip?160:(explicitId?130:(custom?120:(adText?105:(edge?85:0))));
                 if(n.isClickable())score+=10;
                 if(small&&(explicitId||custom||adText||edge)&&score>s.score
                     &&b.centerX()>=0&&b.centerX()<w&&b.centerY()>=0&&b.centerY()<hh){
                     if(s.close!=null)s.close.recycle();
-                    s.close=AccessibilityNodeInfo.obtain(n);s.score=score;
+                    s.close=AccessibilityNodeInfo.obtain(n);s.score=score;s.skipCandidate=skip;
                     s.key=id+":"+t+":"+d+":"+b.flattenToString();
                 }
             }
@@ -337,12 +342,12 @@ public class AdService extends AccessibilityService {
                     requestVision(pkg,root.getWindowId());return;
                 }
                 if(!Rules.eligible(true,false,true,stable,now-began)||now-lastAction<1600)return;
-                if(!s.closeConfirmation&&p.getBoolean("backFirst",true)&&!backTried){
+                if(!s.closeConfirmation&&!s.skipCandidate&&p.getBoolean("backFirst",true)&&!backTried){
                     backTried=true;backAt=now;attempts++;lastAction=now;pending=true;
                     performGlobalAction(GLOBAL_ACTION_BACK);Store.log(this,"BACK first: ad evidence confirmed; waiting before close-button fallback");
                     return;
                 }
-                if(!s.closeConfirmation&&backTried&&now-backAt<900)return;
+                if(!s.closeConfirmation&&!s.skipCandidate&&backTried&&now-backAt<900)return;
                 if(closedCandidate)return;
                 closedCandidate=true;attempts++;lastAction=now;pending=true;
                 if(s.customCoordinate){
