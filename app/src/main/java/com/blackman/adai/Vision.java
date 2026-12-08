@@ -61,7 +61,7 @@ final class Vision {
     static int countdownValue(String raw){
         if(raw==null)return -1;
         Pattern action=Pattern.compile("(?i)(?:skip|close|atla|kapat|reklam|remaining|kalan|跳过|关闭)[^0-9]{0,24}([0-9]{1,2})\\s*(?:s|sec|secs|seconds?|sn|saniye|秒)?");
-        Pattern simple=Pattern.compile("(?i)^([0-9]{1,2})\\s*(?:s|sec|secs|seconds?|sn|saniye|秒)$");
+        Pattern simple=Pattern.compile("(?i)^([0-9]{1,2})\\s*(?:s|sec|secs|seconds?|sn|saniye|秒)\\b.*$");
         Pattern clock=Pattern.compile("^([0-9]{1,2}):([0-5][0-9])$");
         for(String line:raw.split("\\n")){
             String s=plain(line).trim();Matcher m=action.matcher(s);
