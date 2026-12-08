@@ -54,7 +54,16 @@ public class AdService extends AccessibilityService {
             return !q.password;
         }finally{if(q.close!=null)q.close.recycle();root.recycle();}
     }
-    private void requestVision(String pkg,int window,boolean marker){
+    private boolean currentAdMarker(String pkg,int window){
+        AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null)return false;
+        Scan q=new Scan();q.rules=RuleStore.forPackage(this,pkg);
+        try{
+            if(root.getWindowId()!=window||!pkg.equals(String.valueOf(root.getPackageName())))return false;
+            inspect(root,q,0,pkg);
+            return q.marker&&!q.password&&!q.countdown;
+        }finally{if(q.close!=null)q.close.recycle();root.recycle();}
+    }
+    private void requestVision(String pkg,int window){
         long now=SystemClock.elapsedRealtime();
         if(stopped||visionBusy||now-lastShot<1200||!Store.prefs(this).getBoolean("vision",true))return;
         if(!pkg.equals(visualTarget)){clearVision();visualTarget=pkg;}
@@ -75,12 +84,12 @@ public class AdService extends AccessibilityService {
                         return;
                     }
                     final Bitmap image=copy;
-                    h.post(()->processScreenshot(pkg,window,marker,now,image));
+                    h.post(()->processScreenshot(pkg,window,now,image));
                 }
             });
         }catch(RuntimeException e){visionBusy=false;visualError("Screenshot unavailable: "+e.getClass().getSimpleName());}
     }
-    private void processScreenshot(String pkg,int window,boolean marker,long capturedAt,Bitmap image){
+    private void processScreenshot(String pkg,int window,long capturedAt,Bitmap image){
         if(image==null){visionBusy=false;return;}
         if(!currentSafe(pkg,window)){image.recycle();visionBusy=false;clearVision();return;}
         try{
@@ -89,7 +98,7 @@ public class AdService extends AccessibilityService {
                 try{
                     String raw=task.isSuccessful()?task.getResult().getText():"";
                     int timer=Vision.countdownValue(raw);
-                    boolean evidence=marker||Vision.adContext(raw)||observeCountdown(raw);
+                    boolean evidence=currentAdMarker(pkg,window)||Vision.adContext(raw)||observeCountdown(raw);
                     if(!currentSafe(pkg,window)||SystemClock.elapsedRealtime()-capturedAt>5000){
                         image.recycle();visionBusy=false;clearVision();return;
                     }
@@ -273,7 +282,7 @@ public class AdService extends AccessibilityService {
                     }
                 }
                 if(s.close==null&&!s.customCoordinate){
-                    stable=0;lastCandidate="";requestVision(pkg,root.getWindowId(),true);return;
+                    stable=0;lastCandidate="";requestVision(pkg,root.getWindowId());return;
                 }
                 if(s.key.equals(lastCandidate))stable++;else{lastCandidate=s.key;stable=1;closedCandidate=false;}
                 if(attempts>=5||closedCandidate){requestVision(pkg,root.getWindowId(),true);return;}
@@ -312,7 +321,7 @@ public class AdService extends AccessibilityService {
                 boolean splashWindow=now-targetEnteredAt<45000;
                 boolean recentWindow=now-lastWindowChangeAt<3500;
                 boolean smallTree=s.visited<90;
-                if(splashWindow||recentWindow||smallTree)requestVision(pkg,root.getWindowId(),false);
+                if(splashWindow||recentWindow||smallTree)requestVision(pkg,root.getWindowId());
                 if(!session.isEmpty()&&now-lastAd>7000&&!visionBusy)reset();
             }
         }finally{
