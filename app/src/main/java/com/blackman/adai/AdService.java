@@ -51,9 +51,14 @@ public class AdService extends AccessibilityService {
         try{
             if(root.getWindowId()!=window||!pkg.equals(String.valueOf(root.getPackageName())))return -1;
             inspect(root,q,0,pkg);
+            finishScan(q);
             if(q.password)return -1;
-            return (q.marker?1:0)|(q.countdown?2:0);
-        }finally{if(q.close!=null)q.close.recycle();root.recycle();}
+            return (q.marker?1:0)|(q.countdown?2:0)|(q.closeConfirmation?4:0);
+        }finally{
+            if(q.close!=null)q.close.recycle();
+            if(q.confirmClose!=null)q.confirmClose.recycle();
+            root.recycle();
+        }
     }
     private boolean currentSafe(String pkg,int window){return currentAdState(pkg,window)>=0;}
     private void requestVision(String pkg,int window){
@@ -89,26 +94,35 @@ public class AdService extends AccessibilityService {
             if(recognizer==null)recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
             recognizer.process(InputImage.fromBitmap(image,0)).addOnCompleteListener(task->{
                 try{
-                    String raw=task.isSuccessful()?task.getResult().getText():"";
+                    Text recognized=task.isSuccessful()?task.getResult():null;
+                    String raw=recognized==null?"":recognized.getText();
                     int timer=Vision.countdownValue(raw);
                     int liveState=currentAdState(pkg,window);
                     if(liveState<0||SystemClock.elapsedRealtime()-capturedAt>5000){
                         image.recycle();visionBusy=false;clearVision();return;
                     }
-                    boolean evidence=((liveState&1)!=0)||Vision.adContext(raw)||observeCountdown(raw);
-                    if(timer>0||(liveState&2)!=0){image.recycle();visionBusy=false;return;}
+                    final boolean closeDialog=Vision.closeConfirmation(raw)||((liveState&4)!=0);
+                    boolean evidence=closeDialog||((liveState&1)!=0)||Vision.adContext(raw)||observeCountdown(raw);
+                    if(!closeDialog&&(timer>0||(liveState&2)!=0)){image.recycle();visionBusy=false;return;}
                     if(!evidence){image.recycle();visionBusy=false;return;}
+                    if(closeDialog)visualError("Close-confirmation obstacle detected; looking only for its explicit close choice");
+                    final Text ocrResult=recognized;
                     visionWorker.execute(()->{
                         Vision.Hit hit=null;
                         try{
-                            if(Store.prefs(this).getBoolean("yolo",true)&&yolo!=null)
-                                hit=yolo.findSkipButton(image);
-                            if(hit==null)hit=Vision.find(image);
+                            if(closeDialog){
+                                hit=Vision.closeConfirmationButton(ocrResult);
+                            }else{
+                                if(Store.prefs(this).getBoolean("yolo",true)&&yolo!=null)
+                                    hit=yolo.findSkipButton(image);
+                                if(hit==null)hit=Vision.find(image);
+                            }
                         }catch(Throwable t){visualError("Vision detector error: "+t.getClass().getSimpleName());}
                         final Vision.Hit found=hit;
                         h.post(()->{
                             try{
-                                if(found!=null&&currentSafe(pkg,window))handleVision(pkg,found);
+                                if(found!=null&&currentSafe(pkg,window))handleVision(pkg,found,closeDialog);
+                                else if(closeDialog&&found==null)visualError("Close-confirmation detected, but the explicit Close it button is not readable; waiting safely");
                                 else if(!currentSafe(pkg,window))clearVision();
                             }finally{image.recycle();visionBusy=false;}
                         });
@@ -121,7 +135,7 @@ public class AdService extends AccessibilityService {
             image.recycle();visionBusy=false;visualError("OCR unavailable: "+e.getClass().getSimpleName());
         }
     }
-    private void handleVision(String pkg,Vision.Hit hit){
+    private void handleVision(String pkg,Vision.Hit hit,boolean closeConfirmation){
         long now=SystemClock.elapsedRealtime();
         if(!pkg.equals(visualTarget)){clearVision();visualTarget=pkg;}
         if(Math.abs(hit.x-vx)<=16&&Math.abs(hit.y-vy)<=16&&now-visualSeen<5500)visualMatches++;
@@ -133,13 +147,13 @@ public class AdService extends AccessibilityService {
         lastAd=now;
         if(visualMatches<2||now-lastAction<1600||visualAttempts>=2||(visualClick>0&&now-visualClick<5000))return;
         SharedPreferences prefs=Store.prefs(this);
-        if(prefs.getBoolean("backFirst",true)&&!backTried){
+        if(!closeConfirmation&&prefs.getBoolean("backFirst",true)&&!backTried){
             backTried=true;backAt=now;attempts++;lastAction=now;pending=true;
             performGlobalAction(GLOBAL_ACTION_BACK);
             Store.log(this,"BACK first: visual ad evidence confirmed; waiting before X fallback");
             return;
         }
-        if(backTried&&now-backAt<900)return;
+        if(!closeConfirmation&&backTried&&now-backAt<900)return;
         visualAttempts++;attempts++;visualClick=lastAction=now;pending=true;closedCandidate=true;nodeGestureTried=true;
         Path path=new Path();path.moveTo(hit.x,hit.y);
         boolean accepted=dispatchGesture(new GestureDescription.Builder()
@@ -188,11 +202,25 @@ public class AdService extends AccessibilityService {
     }
 
     private static final class Scan {
-        boolean marker,countdown,password,customCoordinate;
-        AccessibilityNodeInfo close;
-        int score,visited,customX=-1,customY=-1;
+        boolean marker,countdown,password,customCoordinate,closeConfirmation;
+        AccessibilityNodeInfo close,confirmClose;
+        int score,confirmScore,visited,customX=-1,customY=-1;
         String key="";
         java.util.List<RuleStore.Rule> rules=java.util.Collections.emptyList();
+    }
+    private void finishScan(Scan s){
+        if(!s.closeConfirmation)return;
+        s.marker=true;
+        if(s.confirmClose!=null){
+            if(s.close!=null)s.close.recycle();
+            s.close=AccessibilityNodeInfo.obtain(s.confirmClose);
+            Rect b=new Rect();s.confirmClose.getBoundsInScreen(b);
+            s.key="close-confirmation:"+b.flattenToString();
+            s.score=1200;
+        }else{
+            if(s.close!=null)s.close.recycle();
+            s.close=null;s.key="";s.score=0;
+        }
     }
     private void inspect(AccessibilityNodeInfo n,Scan s,int depth,String pkg){
         if(n==null||depth>35||s.visited++>1600)return;
@@ -202,8 +230,23 @@ public class AdService extends AccessibilityService {
             String id=Rules.norm(n.getViewIdResourceName()),cls=Rules.norm(n.getClassName());
             boolean sdk=Rules.sdkMarker(id,cls);
             boolean custom=RuleStore.matches(s.rules,id,t,d);
+            boolean closePrompt=Rules.closeConfirmationPrompt(t)||Rules.closeConfirmationPrompt(d);
+            if(closePrompt){s.closeConfirmation=true;s.marker=true;}
             s.marker|=Rules.adMarker(t)||Rules.adMarker(d)||Rules.adId(id)||sdk||custom;
             s.countdown|=Rules.countdown(t)||Rules.countdown(d);
+            boolean confirmChoice=Rules.closeConfirmationButton(t)||Rules.closeConfirmationButton(d);
+            if(n.isEnabled()&&confirmChoice&&!Rules.stayLabel(t)&&!Rules.stayLabel(d)){
+                Rect cb=new Rect();n.getBoundsInScreen(cb);
+                int sw=getResources().getDisplayMetrics().widthPixels,sh=getResources().getDisplayMetrics().heightPixels;
+                long ca=(long)Math.max(0,cb.width())*Math.max(0,cb.height()),sa=(long)sw*sh;
+                boolean valid=ca>0&&ca<sa/3&&cb.width()<sw*.75f&&cb.height()<sh*.30f
+                    &&cb.left>=0&&cb.top>=0&&cb.right<=sw&&cb.bottom<=sh;
+                int cs=n.isClickable()?1210:1200;
+                if(valid&&cs>s.confirmScore){
+                    if(s.confirmClose!=null)s.confirmClose.recycle();
+                    s.confirmClose=AccessibilityNodeInfo.obtain(n);s.confirmScore=cs;
+                }
+            }
             boolean label=Rules.closeLabel(t)||Rules.closeLabel(d)||Rules.closeId(id);
             if(n.isEnabled()&&(label||custom)&&!Rules.dangerousLabel(t)&&!Rules.dangerousLabel(d)){
                 Rect b=new Rect();n.getBoundsInScreen(b);
@@ -257,8 +300,9 @@ public class AdService extends AccessibilityService {
             if(!redirectPackage.isEmpty()){Store.log(this,"Returned to selected application");redirectPackage="";}
             s.rules=RuleStore.forPackage(this,pkg);
             inspect(root,s,0,pkg);
+            finishScan(s);
             if(s.password){reset();return;}
-            if(s.countdown){
+            if(s.countdown&&!s.closeConfirmation){
                 if(s.marker)lastAd=now;
                 stable=0;lastCandidate="";
                 return;
@@ -293,12 +337,12 @@ public class AdService extends AccessibilityService {
                     requestVision(pkg,root.getWindowId());return;
                 }
                 if(!Rules.eligible(true,false,true,stable,now-began)||now-lastAction<1600)return;
-                if(p.getBoolean("backFirst",true)&&!backTried){
+                if(!s.closeConfirmation&&p.getBoolean("backFirst",true)&&!backTried){
                     backTried=true;backAt=now;attempts++;lastAction=now;pending=true;
                     performGlobalAction(GLOBAL_ACTION_BACK);Store.log(this,"BACK first: ad evidence confirmed; waiting before close-button fallback");
                     return;
                 }
-                if(backTried&&now-backAt<900)return;
+                if(!s.closeConfirmation&&backTried&&now-backAt<900)return;
                 if(closedCandidate)return;
                 closedCandidate=true;attempts++;lastAction=now;pending=true;
                 if(s.customCoordinate){
@@ -309,6 +353,7 @@ public class AdService extends AccessibilityService {
                     Store.log(this,"Custom coordinate tap "+s.customX+","+s.customY+" accepted="+accepted);
                     return;
                 }
+                if(s.closeConfirmation)Store.log(this,"Close-confirmation dialog: selecting explicit Close it option, never Continue");
                 AccessibilityNodeInfo click=AccessibilityNodeInfo.obtain(s.close);boolean ok=false;
                 try{
                     for(int i=0;i<3&&click!=null;i++){
@@ -334,6 +379,7 @@ public class AdService extends AccessibilityService {
             }
         }finally{
             if(s.close!=null)s.close.recycle();
+            if(s.confirmClose!=null)s.confirmClose.recycle();
             root.recycle();
         }
     }
