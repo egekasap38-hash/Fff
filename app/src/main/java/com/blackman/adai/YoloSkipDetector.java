@@ -58,6 +58,9 @@ final class YoloSkipDetector {
             float bw=out[2*ANCHORS+bestIndex]/scale,bh=out[3*ANCHORS+bestIndex]/scale;
             if(cy>sh*BRAND_TOP&&cx>sw*BRAND_LEFT&&cx<sw*BRAND_RIGHT)return null;
             if(cx<0||cy<0||cx>=sw||cy>=sh||bw<=0||bh<=0)return null;
+            if(bw>sw*.38f||bh>sh*.24f)return null;
+            boolean edge=cy<sh*.30f||cy>sh*.70f||cx>sw*.78f||cx<sw*.12f;
+            if(!edge)return null;
             return new Vision.Hit(Math.round(cx),Math.round(cy),best*100f);
         }finally{if(scaled!=source)scaled.recycle();letterbox.recycle();}
     }
