@@ -314,7 +314,7 @@ public class AdService extends AccessibilityService {
                 }
                 boolean splashWindow=now-targetEnteredAt<45000;
                 boolean recentWindow=now-lastWindowChangeAt<3500;
-                boolean smallTree=s.visited<90;
+                boolean smallTree=s.visited<90&&now-lastShot>3500;
                 if(splashWindow||recentWindow||smallTree)requestVision(pkg,root.getWindowId());
                 if(!session.isEmpty()&&now-lastAd>7000&&!visionBusy)reset();
             }
