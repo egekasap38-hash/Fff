@@ -30,9 +30,15 @@ final class YoloSkipDetector {
     void warmUp(){if(isReady())worker.execute(this::ensureInit);}
     Vision.Hit findSkipButton(Bitmap source){
         if(!isReady()||source==null)return null;
-        try{return worker.submit((Callable<Vision.Hit>)()->detect(source)).get();}
-        catch(InterruptedException e){Thread.currentThread().interrupt();return null;}
-        catch(Throwable t){Store.log(app,"YOLO detect failed: "+t.getClass().getSimpleName());return null;}
+        Future<Vision.Hit> task=worker.submit((Callable<Vision.Hit>)()->detect(source));
+        boolean interrupted=false;
+        try{
+            while(true){
+                try{return task.get();}
+                catch(InterruptedException e){interrupted=true;}
+            }
+        }catch(Throwable t){Store.log(app,"YOLO detect failed: "+t.getClass().getSimpleName());return null;}
+        finally{if(interrupted)Thread.currentThread().interrupt();}
     }
     private Vision.Hit detect(Bitmap source){
         if(!ensureInit())return null;
