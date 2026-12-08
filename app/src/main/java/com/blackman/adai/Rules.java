@@ -9,7 +9,7 @@ final class Rules {
             .replace('ş','s').replace('ğ','g').replace('ü','u').replace('ö','o').replace('ç','c');
     }
     private static final Pattern COUNT=Pattern.compile(
-        "(?i)(?:skip|close|atla|kapat|reklam|remaining|kalan|跳过|关闭)[^0-9]{0,24}[0-9]{1,2}\\\\s*(?:s|sec|seconds?|sn|saniye|秒)?|^[0-9]{1,2}\\\\s*(?:s|sec|seconds?|sn|saniye|秒)$|^0[0-9]:[0-5][0-9]$");
+        "(?i)(?:skip|close|atla|kapat|reklam|remaining|kalan|跳过|关闭)[^0-9]{0,24}[0-9]{1,2}\\s*(?:s|sec|seconds?|sn|saniye|秒)?|^[0-9]{1,2}\\s*(?:s|sec|seconds?|sn|saniye|秒)$|^0[0-9]:[0-5][0-9]$");
     static boolean countdown(String s){return COUNT.matcher(norm(s)).find()&&!norm(s).equals("00:00");}
     static boolean adMarker(String raw){
         String s=norm(raw);
