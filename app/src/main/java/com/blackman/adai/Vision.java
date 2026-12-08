@@ -47,11 +47,11 @@ final class Vision {
     }
     static String plain(String s){
         return Normalizer.normalize((s==null?"":s).toLowerCase(Locale.ROOT).replace('ı','i'),Normalizer.Form.NFD)
-            .replaceAll("\\\\p{M}+","");
+            .replaceAll("\\p{M}+","");
     }
     static boolean adBadge(String raw){
-        for(String line:(raw==null?"":raw).split("\\\\n")){
-            String s=plain(line).replaceAll("[^a-z0-9\\\\u4e00-\\\\u9fff]","");
+        for(String line:(raw==null?"":raw).split("\\n")){
+            String s=plain(line).replaceAll("[^a-z0-9\\u4e00-\\u9fff]","");
             if(s.equals("ad")||s.equals("advertisement")||s.equals("reklam")||s.equals("sponsored")
                 ||s.equals("sponsorlu")||s.equals("rewardedad")||s.equals("videoad")||s.equals("testad")
                 ||s.equals("reklamli")||s.equals("advertising")||s.equals("广告"))return true;
@@ -60,10 +60,10 @@ final class Vision {
     }
     static int countdownValue(String raw){
         if(raw==null)return -1;
-        Pattern action=Pattern.compile("(?i)(?:skip|close|atla|kapat|reklam|remaining|kalan|跳过|关闭)[^0-9]{0,24}([0-9]{1,2})\\\\s*(?:s|sec|secs|seconds?|sn|saniye|秒)?");
-        Pattern simple=Pattern.compile("(?i)^([0-9]{1,2})\\\\s*(?:s|sec|secs|seconds?|sn|saniye|秒)$");
+        Pattern action=Pattern.compile("(?i)(?:skip|close|atla|kapat|reklam|remaining|kalan|跳过|关闭)[^0-9]{0,24}([0-9]{1,2})\\s*(?:s|sec|secs|seconds?|sn|saniye|秒)?");
+        Pattern simple=Pattern.compile("(?i)^([0-9]{1,2})\\s*(?:s|sec|secs|seconds?|sn|saniye|秒)$");
         Pattern clock=Pattern.compile("^([0-9]{1,2}):([0-5][0-9])$");
-        for(String line:raw.split("\\\\n")){
+        for(String line:raw.split("\\n")){
             String s=plain(line).trim();Matcher m=action.matcher(s);
             if(m.find()){int n=parse(m.group(1));if(n>=0)return n;}
             m=simple.matcher(s);if(m.matches()){int n=parse(m.group(1));if(n>=0)return n;}
@@ -74,11 +74,11 @@ final class Vision {
     private static int parse(String s){try{int n=Integer.parseInt(s);return n>=0&&n<=60?n:-1;}catch(Exception e){return -1;}}
     static boolean adContext(String raw){
         if(adBadge(raw))return true;
-        String s=plain(raw).replaceAll("\\\\s+"," ");
-        boolean install=Pattern.compile("\\\\b(yukle(?:yin)?|install|download|indir(?:in)?|get app|get it on)\\\\b").matcher(s).find();
+        String s=plain(raw).replaceAll("\\s+"," ");
+        boolean install=Pattern.compile("\\b(yukle(?:yin)?|install|download|indir(?:in)?|get app|get it on)\\b").matcher(s).find();
         boolean store=s.contains("google play")||s.contains("app store")||s.contains("android apk");
-        boolean product=Pattern.compile("\\\\b(fiyat|price|ratings?|downloads?|ucretsiz|free)\\\\b").matcher(s).find()
-            ||Pattern.compile("\\\\b[1-5][.,][0-9]\\\\b").matcher(s).find();
+        boolean product=Pattern.compile("\\b(fiyat|price|ratings?|downloads?|ucretsiz|free)\\b").matcher(s).find()
+            ||Pattern.compile("\\b[1-5][.,][0-9]\\b").matcher(s).find();
         return install&&(store||product);
     }
     static boolean timer(String raw){return countdownValue(raw)>0;}
