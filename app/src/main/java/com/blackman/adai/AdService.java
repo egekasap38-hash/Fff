@@ -113,9 +113,9 @@ public class AdService extends AccessibilityService {
                             if(closeDialog){
                                 hit=Vision.closeConfirmationButton(ocrResult);
                             }else{
-                                if(Store.prefs(this).getBoolean("yolo",true)&&yolo!=null)
+                                hit=Vision.find(image);
+                                if(hit==null&&Store.prefs(this).getBoolean("yolo",true)&&yolo!=null)
                                     hit=yolo.findSkipButton(image);
-                                if(hit==null)hit=Vision.find(image);
                             }
                         }catch(Throwable t){visualError("Vision detector error: "+t.getClass().getSimpleName());}
                         final Vision.Hit found=hit;
@@ -374,7 +374,9 @@ public class AdService extends AccessibilityService {
                 boolean splashWindow=now-targetEnteredAt<12000;
                 boolean recentWindow=now-lastWindowChangeAt<3500;
                 boolean smallTree=s.visited<90&&now-lastShot>3500;
-                if(splashWindow||recentWindow||smallTree)requestVision(pkg,root.getWindowId());
+                // Probe unknown/WebView screens periodically: ad creatives often expose no accessibility nodes.
+                boolean unknownScreenProbe=now-lastShot>2600;
+                if(splashWindow||recentWindow||smallTree||unknownScreenProbe)requestVision(pkg,root.getWindowId());
                 if(!session.isEmpty()&&now-lastAd>7000&&!visionBusy)reset();
             }
         }finally{
