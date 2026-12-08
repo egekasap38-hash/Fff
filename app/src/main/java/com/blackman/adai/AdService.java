@@ -178,11 +178,11 @@ public class AdService extends AccessibilityService {
     }
     private void stop(){
         stopped=true;h.removeCallbacks(tick);
-        Store.prefs(this).edit().putBoolean("connected",false).apply();reset();
+        Store.prefs(this).edit().putBoolean("connected",false).apply();reset();targetEnteredAt=0;
     }
     private void reset(){
         session=lastCandidate=redirectPackage="";
-        began=lastAd=lastAction=redirectAt=backAt=targetEnteredAt=lastWindowChangeAt=0;
+        began=lastAd=lastAction=redirectAt=backAt=lastWindowChangeAt=0;
         stable=attempts=redirectTries=0;backTried=pending=closedCandidate=false;
         clearVision();
     }
@@ -230,13 +230,13 @@ public class AdService extends AccessibilityService {
     }
     private void scan(){
         SharedPreferences p=Store.prefs(this);
-        if(!p.getBoolean("enabled",false)){reset();return;}
+        if(!p.getBoolean("enabled",false)){reset();targetEnteredAt=0;return;}
         AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null)return;
         Scan s=new Scan();
         try{
             long now=SystemClock.elapsedRealtime();
             String pkg=String.valueOf(root.getPackageName()),target=p.getString("target","");
-            if(target.isEmpty()){reset();return;}
+            if(target.isEmpty()){reset();targetEnteredAt=0;return;}
             if(!pkg.equals(target)){
                 if(p.getBoolean("redirect",true)&&!session.isEmpty()&&Rules.redirect(pkg)&&now-lastAd<10000){
                     if(!pkg.equals(redirectPackage)){redirectPackage=pkg;redirectAt=now;redirectTries=0;
@@ -248,8 +248,8 @@ public class AdService extends AccessibilityService {
                 }else if(!session.isEmpty()&&pending&&now-lastAction>1000){
                     if(backTried){Store.increment(this,"closed");Store.log(this,"BACK dismissed the ad and left its overlay");}
                     else Store.log(this,"Ad flow left target app after close action");
-                    reset();
-                }else reset();
+                    reset();targetEnteredAt=0;
+                }else{reset();targetEnteredAt=0;}
                 return;
             }
             if(targetEnteredAt==0){targetEnteredAt=now;lastWindowChangeAt=now;}
