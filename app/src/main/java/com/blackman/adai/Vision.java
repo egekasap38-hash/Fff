@@ -20,7 +20,49 @@ final class Vision {
         Bitmap b=Bitmap.createScaledBitmap(original,w,h,true);
         int[] g=new int[w*h];b.getPixels(g,0,w,0,0,w,h);if(b!=original)b.recycle();
         for(int i=0;i<g.length;i++){int c=g[i];g[i]=((c>>16&255)*77+(c>>8&255)*150+(c&255)*29)>>8;}
-        Hit hit=findGray(g,w,h);return hit==null?null:new Hit(Math.round(hit.x/scale),Math.round(hit.y/scale),hit.score);
+        Hit hit=findFaintTopRight(g,w,h);
+        if(hit==null)hit=findGray(g,w,h);
+        return hit==null?null:new Hit(Math.round(hit.x/scale),Math.round(hit.y/scale),hit.score);
+    }
+    /**
+     * Detects the very small, low-contrast close X used by some full-screen
+     * playable/app-install ads. It is constrained to the top-right corner;
+     * OCR/ad-context gating and two-frame stability are enforced by AdService.
+     */
+    private static Hit findFaintTopRight(int[] g,int w,int h){
+        int x0=Math.max(4,(int)(w*.88f)),x1=w-4;
+        int y0=4,y1=Math.min(h-4,Math.max(12,(int)(h*.10f)));
+        float best=0f;int bx=-1,by=-1;
+        for(int r=3;r<=6;r++){
+            int sy=Math.max(y0,r+1),ey=Math.min(y1,h-r-2);
+            for(int y=sy;y<ey;y++){
+                for(int x=Math.max(x0,r+1);x<x1-r;x++){
+                    float[] arms=new float[4];
+                    int[][] dirs={{1,1},{-1,1},{1,-1},{-1,-1}};
+                    for(int a=0;a<4;a++){
+                        int dx=dirs[a][0],dy=dirs[a][1];float sum=0f;int count=0;
+                        for(int t=2;t<=r;t++){
+                            int px=x+dx*t,py=y+dy*t;
+                            int center=g[py*w+px];
+                            int n1=g[(py+dy)*w+(px-dx)];
+                            int n2=g[(py-dy)*w+(px+dx)];
+                            sum+=center-(n1+n2)*.5f;count++;
+                        }
+                        arms[a]=count==0?0f:sum/count;
+                    }
+                    int positive=0,negative=0;float pos=0f,neg=0f;
+                    for(float a:arms){
+                        if(a>=4f){positive++;pos+=a;}
+                        else if(a<=-4f){negative++;neg-=a;}
+                    }
+                    int aligned=Math.max(positive,negative);
+                    if(aligned<4)continue;
+                    float score=(positive>=negative?pos:neg)/4f;
+                    if(score>best){best=score;bx=x;by=y;}
+                }
+            }
+        }
+        return bx<0||best<4.5f?null:new Hit(bx,by,best*10f);
     }
     private static Hit findGray(int[] g,int w,int h){
         float best=100;int bx=0,by=0;int edge=(int)(w*.19),top=(int)(h*.18);
@@ -107,7 +149,14 @@ final class Vision {
         boolean store=s.contains("google play")||s.contains("app store")||s.contains("android apk");
         boolean product=Pattern.compile("\\b(fiyat|price|ratings?|downloads?|ucretsiz|free)\\b").matcher(s).find()
             ||Pattern.compile("\\b[1-5][.,][0-9]\\b").matcher(s).find();
-        return install&&(store||product);
+        boolean appTitle=false;
+        for(String line:s.split("\\n")){
+            String title=line.replaceAll("[^a-z0-9\\u4e00-\\u9fff]"," ").trim();
+            if(title.length()>=4&&!Pattern.compile("\\b(yukle|yukleyin|install|download|indir|indirin|free|ucretsiz|price|fiyat|rating|ratings|google play|app store)\\b").matcher(title).find()){
+                appTitle=true;break;
+            }
+        }
+        return install&&(store||product||appTitle);
     }
     static boolean timer(String raw){return countdownValue(raw)>0;}
 }
