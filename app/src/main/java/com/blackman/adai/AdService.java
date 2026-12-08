@@ -129,6 +129,14 @@ public class AdService extends AccessibilityService {
         }
         lastAd=now;
         if(visualMatches<2||now-lastAction<1600||visualAttempts>=2||(visualClick>0&&now-visualClick<5000))return;
+        SharedPreferences prefs=Store.prefs(this);
+        if(prefs.getBoolean("backFirst",true)&&!backTried){
+            backTried=true;backAt=now;attempts++;lastAction=now;pending=true;
+            performGlobalAction(GLOBAL_ACTION_BACK);
+            Store.log(this,"BACK first: visual ad evidence confirmed; waiting before X fallback");
+            return;
+        }
+        if(backTried&&now-backAt<900)return;
         visualAttempts++;attempts++;visualClick=lastAction=now;pending=true;closedCandidate=true;
         Path path=new Path();path.moveTo(hit.x,hit.y);
         boolean accepted=dispatchGesture(new GestureDescription.Builder()
@@ -152,8 +160,10 @@ public class AdService extends AccessibilityService {
     @Override public void onAccessibilityEvent(AccessibilityEvent e){
         if(e==null)return;
         int type=e.getEventType();
-        if(type==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED||type==AccessibilityEvent.TYPE_WINDOWS_CHANGED)
-            lastWindowChangeAt=SystemClock.elapsedRealtime();
+        long now=SystemClock.elapsedRealtime();
+        if(type==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED||type==AccessibilityEvent.TYPE_WINDOWS_CHANGED
+            ||(type==AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED&&now-lastWindowChangeAt>1600))
+            lastWindowChangeAt=now;
     }
     @Override public void onInterrupt(){reset();}
     @Override public boolean onUnbind(Intent i){stop();return super.onUnbind(i);}
@@ -232,9 +242,10 @@ public class AdService extends AccessibilityService {
                         Store.log(this,"Redirect BACK "+redirectTries);
                     }
                 }else if(!session.isEmpty()&&pending&&now-lastAction>1000){
-                    Store.log(this,"Ad flow left target app after close action");
+                    if(backTried){Store.increment(this,"closed");Store.log(this,"BACK dismissed the ad and left its overlay");}
+                    else Store.log(this,"Ad flow left target app after close action");
                     reset();
-                }else if(!Rules.redirect(pkg))reset();
+                }else reset();
                 return;
             }
             if(targetEnteredAt==0){targetEnteredAt=now;lastWindowChangeAt=now;}
