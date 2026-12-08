@@ -15,7 +15,7 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 public class AdService extends AccessibilityService {
     private final Handler h=new Handler(Looper.getMainLooper());
     private final ExecutorService visionWorker=Executors.newSingleThreadExecutor();
-    private String session="",lastCandidate="",redirectPackage="",visualTarget="";
+    private String session="",lastCandidate="",redirectPackage="",visualTarget="",trackedTarget="";
     private long began,lastAd,lastAction,redirectAt,backAt,targetEnteredAt,lastWindowChangeAt;
     private int stable,attempts,redirectTries;
     private boolean backTried,pending,closedCandidate;
@@ -236,7 +236,8 @@ public class AdService extends AccessibilityService {
         try{
             long now=SystemClock.elapsedRealtime();
             String pkg=String.valueOf(root.getPackageName()),target=p.getString("target","");
-            if(target.isEmpty()){reset();targetEnteredAt=0;return;}
+            if(target.isEmpty()){reset();targetEnteredAt=0;trackedTarget="";return;}
+            if(!target.equals(trackedTarget)){trackedTarget=target;reset();targetEnteredAt=0;lastWindowChangeAt=now;}
             if(!pkg.equals(target)){
                 if(p.getBoolean("redirect",true)&&!session.isEmpty()&&Rules.redirect(pkg)&&now-lastAd<10000){
                     if(!pkg.equals(redirectPackage)){redirectPackage=pkg;redirectAt=now;redirectTries=0;
