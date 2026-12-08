@@ -18,7 +18,7 @@ public class AdService extends AccessibilityService {
     private String session="",lastCandidate="",redirectPackage="",visualTarget="",trackedTarget="";
     private long began,lastAd,lastAction,redirectAt,backAt,targetEnteredAt,lastWindowChangeAt;
     private int stable,attempts,redirectTries;
-    private boolean backTried,pending,closedCandidate;
+    private boolean backTried,pending,closedCandidate,nodeGestureTried;
     private volatile boolean visionBusy,stopped;
     private TextRecognizer recognizer;
     private YoloSkipDetector yolo;
@@ -140,7 +140,7 @@ public class AdService extends AccessibilityService {
             return;
         }
         if(backTried&&now-backAt<900)return;
-        visualAttempts++;attempts++;visualClick=lastAction=now;pending=true;closedCandidate=true;
+        visualAttempts++;attempts++;visualClick=lastAction=now;pending=true;closedCandidate=true;nodeGestureTried=true;
         Path path=new Path();path.moveTo(hit.x,hit.y);
         boolean accepted=dispatchGesture(new GestureDescription.Builder()
             .addStroke(new GestureDescription.StrokeDescription(path,0,65)).build(),null,null);
@@ -183,7 +183,7 @@ public class AdService extends AccessibilityService {
     private void reset(){
         session=lastCandidate=redirectPackage="";
         began=lastAd=lastAction=redirectAt=backAt=lastWindowChangeAt=0;
-        stable=attempts=redirectTries=0;backTried=pending=closedCandidate=false;
+        stable=attempts=redirectTries=0;backTried=pending=closedCandidate=nodeGestureTried=false;
         clearVision();
     }
 
@@ -279,8 +279,19 @@ public class AdService extends AccessibilityService {
                 if(s.close==null&&!s.customCoordinate){
                     stable=0;lastCandidate="";requestVision(pkg,root.getWindowId());return;
                 }
-                if(s.key.equals(lastCandidate))stable++;else{lastCandidate=s.key;stable=1;closedCandidate=false;}
-                if(attempts>=5||closedCandidate){requestVision(pkg,root.getWindowId());return;}
+                if(s.key.equals(lastCandidate))stable++;else{lastCandidate=s.key;stable=1;closedCandidate=false;nodeGestureTried=false;}
+                if(attempts>=5){requestVision(pkg,root.getWindowId());return;}
+                if(closedCandidate){
+                    if(!nodeGestureTried&&!s.customCoordinate&&s.close!=null&&now-lastAction>=1600){
+                        Rect retryBounds=new Rect();s.close.getBoundsInScreen(retryBounds);
+                        Path retryPath=new Path();retryPath.moveTo(retryBounds.exactCenterX(),retryBounds.exactCenterY());
+                        boolean retryAccepted=dispatchGesture(new GestureDescription.Builder()
+                            .addStroke(new GestureDescription.StrokeDescription(retryPath,0,65)).build(),null,null);
+                        nodeGestureTried=true;attempts++;lastAction=now;pending=true;
+                        Store.log(this,"Node click had no verified effect; gesture retry accepted="+retryAccepted);
+                    }
+                    requestVision(pkg,root.getWindowId());return;
+                }
                 if(!Rules.eligible(true,false,true,stable,now-began)||now-lastAction<1600)return;
                 if(p.getBoolean("backFirst",true)&&!backTried){
                     backTried=true;backAt=now;attempts++;lastAction=now;pending=true;
@@ -294,6 +305,7 @@ public class AdService extends AccessibilityService {
                     Path path=new Path();path.moveTo(s.customX,s.customY);
                     boolean accepted=dispatchGesture(new GestureDescription.Builder()
                         .addStroke(new GestureDescription.StrokeDescription(path,0,65)).build(),null,null);
+                    nodeGestureTried=true;
                     Store.log(this,"Custom coordinate tap "+s.customX+","+s.customY+" accepted="+accepted);
                     return;
                 }
@@ -304,10 +316,11 @@ public class AdService extends AccessibilityService {
                         AccessibilityNodeInfo parent=click.getParent();click.recycle();click=parent;
                     }
                 }finally{if(click!=null)click.recycle();}
-                if(ok){Store.log(this,"Accessible close click accepted; verifying next frames");return;}
+                if(ok){nodeGestureTried=false;Store.log(this,"Accessible close click accepted; verifying next frames");return;}
                 Rect b=new Rect();s.close.getBoundsInScreen(b);Path path=new Path();path.moveTo(b.exactCenterX(),b.exactCenterY());
                 boolean accepted=dispatchGesture(new GestureDescription.Builder()
                     .addStroke(new GestureDescription.StrokeDescription(path,0,65)).build(),null,null);
+                nodeGestureTried=true;
                 Store.log(this,"Close gesture accepted="+accepted);
             }else{
                 if(!session.isEmpty()&&pending&&now-lastAction>1000){
