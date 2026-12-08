@@ -14,6 +14,8 @@ curl -fL --retry 3 "https://raw.githubusercontent.com/madeye/ad-skipper/$MODEL_R
 curl -fL --retry 3 "https://raw.githubusercontent.com/madeye/ad-skipper/$MODEL_REV/core/src/main/assets/yolo.ncnn.bin" -o "$ROOT/app/src/main/assets/yolo.ncnn.bin"
 cp "$ROOT/THIRD_PARTY_LICENSES/NCNN-LICENSE.txt" "$ROOT/app/src/main/assets/NCNN-LICENSE.txt"
 cp "$ROOT/THIRD_PARTY_LICENSES/MAD-EYE-MIT-LICENSE.txt" "$ROOT/app/src/main/assets/MAD-EYE-MIT-LICENSE.txt"
+cp "$ROOT/LICENSE" "$ROOT/app/src/main/assets/GPL-3.0-LICENSE.txt"
+cp "$ROOT/THIRD_PARTY_NOTICES.md" "$ROOT/app/src/main/assets/THIRD_PARTY_NOTICES.md"
 test -s "$ROOT/app/src/main/assets/yolo.ncnn.param"
 test -s "$ROOT/app/src/main/assets/yolo.ncnn.bin"
 echo "YOLO + ncnn assets prepared. Build with: gradle assembleDebug"
