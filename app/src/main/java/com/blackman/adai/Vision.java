@@ -1,5 +1,7 @@
 package com.blackman.adai;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
+import com.google.mlkit.vision.text.Text;
 import java.text.Normalizer;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -75,6 +77,29 @@ final class Vision {
         return -1;
     }
     private static int parse(String s){try{int n=Integer.parseInt(s);return n>=0&&n<=60?n:-1;}catch(Exception e){return -1;}}
+    static boolean closeConfirmation(String raw){
+        return Rules.closeConfirmationPrompt(raw);
+    }
+    static Hit closeConfirmationButton(Text text){
+        if(text==null)return null;
+        for(Text.TextBlock block:text.getTextBlocks()){
+            for(Text.Line line:block.getLines()){
+                if(Rules.stayLabel(line.getText()))continue;
+                if(Rules.closeConfirmationButton(line.getText())){
+                    Rect b=line.getBoundingBox();
+                    if(b!=null&&b.width()>0&&b.height()>0)return new Hit(b.centerX(),b.centerY(),1000f);
+                }
+                for(Text.Element element:line.getElements()){
+                    if(Rules.stayLabel(element.getText()))continue;
+                    if(Rules.closeConfirmationButton(element.getText())){
+                        Rect b=element.getBoundingBox();
+                        if(b!=null&&b.width()>0&&b.height()>0)return new Hit(b.centerX(),b.centerY(),1000f);
+                    }
+                }
+            }
+        }
+        return null;
+    }
     static boolean adContext(String raw){
         if(adBadge(raw))return true;
         String s=plain(raw).replaceAll("\\s+"," ");
