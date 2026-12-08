@@ -157,7 +157,7 @@ final class Vision {
      * incomplete: a bright information panel, a saturated install CTA, and
      * a colorful app/recommendation strip along the bottom.
      */
-    private static boolean installLandingLayout(Bitmap image){
+    static boolean installLandingLayout(Bitmap image){
         if(image==null)return false;
         int w=image.getWidth(),h=image.getHeight();
         if(w<240||h<360)return false;
