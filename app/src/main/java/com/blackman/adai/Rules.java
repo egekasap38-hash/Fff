@@ -19,6 +19,13 @@ final class Rules {
             ||s.contains("ad will close")||s.contains("reklam kapanacak")||s.contains("skip ad in")
             ||s.contains("close ad in")||s.equals("广告");
     }
+    static boolean skipLabel(String raw){
+        String s=dialogNorm(raw);
+        return s.equals("skip")||s.equals("skip ad")||s.equals("skip video")
+            ||s.equals("skip now")||s.equals("atla")||s.equals("reklami gec")
+            ||s.equals("videoyu gec")||s.equals("reklami atla")||s.equals("跳过")
+            ||s.equals("跳过广告");
+    }
     static boolean closeLabel(String raw){
         String s=norm(raw);
         return s.equals("close ad")||s.equals("dismiss ad")||s.equals("skip ad")||s.equals("skip video")
