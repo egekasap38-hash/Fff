@@ -11,21 +11,49 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Prepare preinstalled Android SDK
+      - name: Prepare Android SDK and NDK
         shell: bash
         run: |
-          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDK="\${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           MANAGER="$(find "$SDK/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)"
           test -n "$MANAGER"
-          "$MANAGER" --install 'platforms;android-35' 'build-tools;35.0.0'
+          "$MANAGER" --install 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+      - name: Download pinned ncnn and YOLO assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ncnn app/src/main/assets
+          curl -fL --retry 3 \
+            https://github.com/Tencent/ncnn/releases/download/20260526/ncnn-20260526-android-vulkan.zip \
+            -o /tmp/ncnn-android.zip
+          unzip -q /tmp/ncnn-android.zip -d /tmp/ncnn
+          if [ -d /tmp/ncnn/ncnn-20260526-android-vulkan ]; then
+            mv /tmp/ncnn/ncnn-20260526-android-vulkan app/src/main/cpp/ncnn
+          else
+            echo "Expected ncnn release folder was not found"
+            find /tmp/ncnn -maxdepth 2 -type d
+            exit 1
+          fi
+          MODEL_REV=2734cb1b3d4c82dc30d909ec6461f5bc3564f7b5
+          curl -fL --retry 3 \
+            "https://raw.githubusercontent.com/madeye/ad-skipper/$MODEL_REV/core/src/main/assets/yolo.ncnn.param" \
+            -o app/src/main/assets/yolo.ncnn.param
+          curl -fL --retry 3 \
+            "https://raw.githubusercontent.com/madeye/ad-skipper/$MODEL_REV/core/src/main/assets/yolo.ncnn.bin" \
+            -o app/src/main/assets/yolo.ncnn.bin
+          cp THIRD_PARTY_LICENSES/NCNN-LICENSE.txt app/src/main/assets/NCNN-LICENSE.txt
+          cp THIRD_PARTY_LICENSES/MAD-EYE-MIT-LICENSE.txt app/src/main/assets/MAD-EYE-MIT-LICENSE.txt
+          test -s app/src/main/assets/yolo.ncnn.param
+          test -s app/src/main/assets/yolo.ncnn.bin
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle --no-daemon assembleDebug
+      - name: Build APK
+        run: gradle --no-daemon --stacktrace assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: BlackMan-AdAI-v0.2-test
+          name: BlackMan-AdAI-v0.3-YOLO
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
