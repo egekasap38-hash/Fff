@@ -144,13 +144,14 @@ final class Vision {
     }
     static boolean adContext(String raw){
         if(adBadge(raw))return true;
-        String s=plain(raw).replaceAll("\\s+"," ");
+        String normalized=plain(raw);
+        String s=normalized.replaceAll("\\s+"," ");
         boolean install=Pattern.compile("\\b(yukle(?:yin)?|install|download|indir(?:in)?|get app|get it on)\\b").matcher(s).find();
         boolean store=s.contains("google play")||s.contains("app store")||s.contains("android apk");
         boolean product=Pattern.compile("\\b(fiyat|price|ratings?|downloads?|ucretsiz|free)\\b").matcher(s).find()
             ||Pattern.compile("\\b[1-5][.,][0-9]\\b").matcher(s).find();
         boolean appTitle=false;
-        for(String line:s.split("\\n")){
+        for(String line:normalized.split("\\n")){
             String title=line.replaceAll("[^a-z0-9\\u4e00-\\u9fff]"," ").trim();
             if(title.length()>=4&&!Pattern.compile("\\b(yukle|yukleyin|install|download|indir|indirin|free|ucretsiz|price|fiyat|rating|ratings|google play|app store)\\b").matcher(title).find()){
                 appTitle=true;break;
