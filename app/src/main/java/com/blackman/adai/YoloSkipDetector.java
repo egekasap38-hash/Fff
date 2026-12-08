@@ -1,4 +1,6 @@
 package com.blackman.adai;
+
+// Adapted from madeye/ad-skipper (MIT License); see THIRD_PARTY_LICENSES/MAD-EYE-MIT-LICENSE.txt.
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
