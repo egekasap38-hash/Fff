@@ -43,26 +43,19 @@ public class AdService extends AccessibilityService {
         }
         return countdownConfirmed;
     }
-    private boolean currentSafe(String pkg,int window){
+    private int currentAdState(String pkg,int window){
         SharedPreferences p=Store.prefs(this);
-        if(stopped||!p.getBoolean("enabled",false)||!p.getBoolean("vision",true)||!pkg.equals(p.getString("target","")))return false;
-        AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null)return false;
+        if(stopped||!p.getBoolean("enabled",false)||!p.getBoolean("vision",true)||!pkg.equals(p.getString("target","")))return -1;
+        AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null)return -1;
         Scan q=new Scan();q.rules=RuleStore.forPackage(this,pkg);
         try{
-            if(root.getWindowId()!=window||!pkg.equals(String.valueOf(root.getPackageName())))return false;
+            if(root.getWindowId()!=window||!pkg.equals(String.valueOf(root.getPackageName())))return -1;
             inspect(root,q,0,pkg);
-            return !q.password;
+            if(q.password)return -1;
+            return (q.marker?1:0)|(q.countdown?2:0);
         }finally{if(q.close!=null)q.close.recycle();root.recycle();}
     }
-    private boolean currentAdMarker(String pkg,int window){
-        AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null)return false;
-        Scan q=new Scan();q.rules=RuleStore.forPackage(this,pkg);
-        try{
-            if(root.getWindowId()!=window||!pkg.equals(String.valueOf(root.getPackageName())))return false;
-            inspect(root,q,0,pkg);
-            return q.marker&&!q.password&&!q.countdown;
-        }finally{if(q.close!=null)q.close.recycle();root.recycle();}
-    }
+    private boolean currentSafe(String pkg,int window){return currentAdState(pkg,window)>=0;}
     private void requestVision(String pkg,int window){
         long now=SystemClock.elapsedRealtime();
         if(stopped||visionBusy||now-lastShot<1200||!Store.prefs(this).getBoolean("vision",true))return;
@@ -98,11 +91,12 @@ public class AdService extends AccessibilityService {
                 try{
                     String raw=task.isSuccessful()?task.getResult().getText():"";
                     int timer=Vision.countdownValue(raw);
-                    boolean evidence=currentAdMarker(pkg,window)||Vision.adContext(raw)||observeCountdown(raw);
-                    if(!currentSafe(pkg,window)||SystemClock.elapsedRealtime()-capturedAt>5000){
+                    int liveState=currentAdState(pkg,window);
+                    if(liveState<0||SystemClock.elapsedRealtime()-capturedAt>5000){
                         image.recycle();visionBusy=false;clearVision();return;
                     }
-                    if(timer>0){image.recycle();visionBusy=false;return;}
+                    boolean evidence=((liveState&1)!=0)||Vision.adContext(raw)||observeCountdown(raw);
+                    if(timer>0||(liveState&2)!=0){image.recycle();visionBusy=false;return;}
                     if(!evidence){image.recycle();visionBusy=false;return;}
                     visionWorker.execute(()->{
                         Vision.Hit hit=null;
