@@ -149,6 +149,44 @@ final class Vision {
         }
         return null;
     }
+    static boolean adContext(String raw,Bitmap image){
+        return adContext(raw)||installLandingLayout(image);
+    }
+    /**
+     * Fallback for ad landing screens whose accessibility tree and OCR are
+     * incomplete: a bright information panel, a saturated install CTA, and
+     * a colorful app/recommendation strip along the bottom.
+     */
+    private static boolean installLandingLayout(Bitmap image){
+        if(image==null)return false;
+        int w=image.getWidth(),h=image.getHeight();
+        if(w<240||h<360)return false;
+        int[] pixels=new int[w*h];image.getPixels(pixels,0,w,0,0,w,h);
+        long ctaSat=0,ctaTotal=0,stripSat=0,stripTotal=0,white=0,whiteTotal=0,upperSat=0,upperTotal=0;
+        for(int y=0;y<h;y+=3){
+            for(int x=0;x<w;x+=3){
+                int c=pixels[y*w+x],r=(c>>16)&255,g=(c>>8)&255,b=c&255;
+                int hi=Math.max(r,Math.max(g,b)),lo=Math.min(r,Math.min(g,b));
+                boolean saturated=hi-lo>55&&hi>115;
+                if(y>=h*.74f&&y<h*.93f&&x>=w*.18f&&x<=w*.82f){
+                    ctaTotal++;if(saturated)ctaSat++;
+                }
+                if(y>=h*.92f&&x>=w*.02f&&x<=w*.98f){
+                    stripTotal++;if(saturated)stripSat++;
+                }
+                if(y>=h*.42f&&y<h*.90f&&x>=w*.05f&&x<=w*.95f){
+                    whiteTotal++;if(hi>205&&hi-lo<48)white++;
+                }
+                if(y<h*.48f){
+                    upperTotal++;if(saturated)upperSat++;
+                }
+            }
+        }
+        if(ctaTotal==0||stripTotal==0||whiteTotal==0||upperTotal==0)return false;
+        double cta=(double)ctaSat/ctaTotal,strip=(double)stripSat/stripTotal;
+        double panel=(double)white/whiteTotal,creative=(double)upperSat/upperTotal;
+        return cta>.065&&strip>.14&&panel>.55&&creative>.055;
+    }
     static boolean adContext(String raw){
         if(adBadge(raw))return true;
         String normalized=plain(raw);
