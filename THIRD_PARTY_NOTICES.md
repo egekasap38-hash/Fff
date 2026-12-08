@@ -1,0 +1,20 @@
+# Third-party notices
+
+BlackMan Ad AI remains licensed under GPL-3.0 (see the repository LICENSE).
+
+## Bundled / linked build dependencies
+
+- **YOLO11n skip-button model and adapted detector implementation** — sourced from [madeye/ad-skipper](https://github.com/madeye/ad-skipper), revision 2734cb1b3d4c82dc30d909ec6461f5bc3564f7b5, MIT License. The Java post-processing and JNI bridge in this project are adapted for the com.blackman.adai package. Original copyright and permission notice are in THIRD_PARTY_LICENSES/MAD-EYE-MIT-LICENSE.txt.
+- **ncnn Android Vulkan prebuilt** — Tencent ncnn release 20260526, BSD 3-Clause License. Full upstream license and third-party notices are in THIRD_PARTY_LICENSES/NCNN-LICENSE.txt. The build downloads the prebuilt package and links it into the local detector.
+- **Google ML Kit Text Recognition** — com.google.mlkit:text-recognition:16.0.1; distributed under Google's applicable SDK terms. It is used for on-device OCR.
+
+## Design references (no source files copied)
+
+The following projects were inspected for approaches to accessibility matching, custom per-app rules, screen-coordinate rules, OCR and safe click validation. Their source code is not bundled in this repository:
+
+- [zfdang/Android-Touch-Helper](https://github.com/zfdang/Android-Touch-Helper) — MIT.
+- [LGH1996/TapClick](https://github.com/LGH1996/TapClick) — GPL-3.0.
+- [GuoXiCheng/SKIP](https://github.com/GuoXiCheng/SKIP) — GPL-3.0.
+- [kunkai2002/splash-clean](https://github.com/kunkai2002/splash-clean) — GPL-3.0.
+
+The app's own source remains GPL-3.0. Retain this notice and the referenced license files when redistributing builds.
