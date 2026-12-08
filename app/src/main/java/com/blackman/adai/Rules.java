@@ -3,7 +3,7 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 final class Rules {
  static String norm(CharSequence s){return s==null?"":s.toString().trim().toLowerCase(Locale.ROOT).replace('ı','i');}
- static final Pattern COUNT=Pattern.compile("(?i)(?:skip|close|kapat|geç|gec|reward|ödül|reklam|ad|remaining|kalan)[^0-9]{0,24}[1-9][0-9]?\\s*(?:s(?:ec(?:ond)?s?)?|sn|saniye)?\\b|\\b[1-9][0-9]?\\s*(?:seconds?|secs?|saniye|sn)\\b|^0[0-9]:[0-5][0-9]$");
+ static final Pattern COUNT=Pattern.compile("(?i)\\b[1-9][0-9]?\\s*(?:seconds?|secs?|saniye|sn)\\b|\\b(?:skip|close|kapat|geç|gec|remaining|kalan)\\b[^0-9]{0,20}[1-9][0-9]?\\s*s?\\s*$|^0[0-9]:[0-5][0-9]$");
  static boolean countdown(String s){return COUNT.matcher(s).find()&&!s.equals("00:00");}
  static boolean adMarker(String s){return s.equals("advertisement")||s.equals("reklam")||s.equals("ad")||s.equals("sponsored")||s.equals("sponsorlu")||s.equals("rewarded ad")||s.equals("video ad")||s.equals("test ad")||s.equals("test reklami")||s.contains("reward granted")||s.contains("ödül kazanildi")||s.contains("ad will close")||s.contains("reklam kapanacak")||s.contains("skip ad in")||s.contains("close ad in");}
  static boolean closeLabel(String s){return s.equals("close ad")||s.equals("dismiss ad")||s.equals("skip ad")||s.equals("reklami kapat")||s.equals("reklami geç")||s.equals("close")||s.equals("dismiss")||s.equals("kapat")||s.equals("done")||s.equals("bitti")||s.equals("×")||s.equals("✕")||s.equals("x");}
