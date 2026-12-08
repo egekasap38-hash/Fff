@@ -101,9 +101,9 @@ public class AdService extends AccessibilityService {
                     visionWorker.execute(()->{
                         Vision.Hit hit=null;
                         try{
-                            hit=Vision.find(image);
-                            if(hit==null&&Store.prefs(this).getBoolean("yolo",true)&&yolo!=null)
+                            if(Store.prefs(this).getBoolean("yolo",true)&&yolo!=null)
                                 hit=yolo.findSkipButton(image);
+                            if(hit==null)hit=Vision.find(image);
                         }catch(Throwable t){visualError("Vision detector error: "+t.getClass().getSimpleName());}
                         final Vision.Hit found=hit;
                         h.post(()->{
