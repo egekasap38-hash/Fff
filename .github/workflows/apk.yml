@@ -45,6 +45,8 @@ jobs:
             -o app/src/main/assets/yolo.ncnn.bin
           cp THIRD_PARTY_LICENSES/NCNN-LICENSE.txt app/src/main/assets/NCNN-LICENSE.txt
           cp THIRD_PARTY_LICENSES/MAD-EYE-MIT-LICENSE.txt app/src/main/assets/MAD-EYE-MIT-LICENSE.txt
+          cp LICENSE app/src/main/assets/GPL-3.0-LICENSE.txt
+          cp THIRD_PARTY_NOTICES.md app/src/main/assets/THIRD_PARTY_NOTICES.md
           test -s app/src/main/assets/yolo.ncnn.param
           test -s app/src/main/assets/yolo.ncnn.bin
       - uses: gradle/actions/setup-gradle@v4
