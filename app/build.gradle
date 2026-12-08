@@ -3,6 +3,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.blackman.adai'
     compileSdk 35
+    ndkVersion '27.2.12479018'
     defaultConfig {
         applicationId 'com.blackman.adai'
         minSdk 30
