@@ -21,7 +21,7 @@ Android 11+ reklam kapatma asistanı. Uygulama telefonda bağımsız ve arka pla
 - Yükle, indir, satın al gibi reklam CTA düğmeleri kapatma hedefi sayılmaz.
 - FLAG_SECURE ekranlarda ekran görüntüsü alınamayabilir; o durumda Accessibility kuralları çalışmaya devam eder.
 - Bu sürüm arm64-v8a ve Android 11+ içindir. VLM büyük modelini eklemedik; düşük RAM'li telefonlarda bellek ve gecikme yükü oluşturmaması için hafif OCR + YOLO tercih edildi.
-- Her reklam SDK'sı veya reklam tasarımı garanti edilemez; işlem kayıtları uygulama içinden görüntülenip paylaşılabilir.
+- Bundled YOLO model is trained primarily for splash-ad skip buttons; real-world recall across every mid-roll/interstitial design has not been systematically validated. Node/OCR fallbacks cover other layouts, but not every ad SDK or design is guaranteed. Processing logs can be viewed and shared in the app.
 
 ## Derleme
 
