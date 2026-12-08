@@ -64,9 +64,9 @@ final class YoloSkipDetector {
     private File extract(String name){
         try{
             File dir=new File(app.getFilesDir(),"yolo");if(!dir.exists()&&!dir.mkdirs())return null;
-            File dst=new File(dir,name);long size=-1;
-            try(android.content.res.AssetFileDescriptor afd=app.getAssets().openFd(name)){size=afd.getLength();}
-            if(!dst.exists()||(size>0&&dst.length()!=size)){
+            File dst=new File(dir,name);
+            long expected=name.endsWith(".bin")?5281612L:22638L;
+            if(!dst.exists()||dst.length()!=expected){
                 try(java.io.InputStream in=app.getAssets().open(name);java.io.OutputStream out=new java.io.FileOutputStream(dst)){
                     byte[] b=new byte[8192];int n;while((n=in.read(b))>0)out.write(b,0,n);
                 }
