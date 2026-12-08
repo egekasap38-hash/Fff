@@ -39,21 +39,26 @@ final class Rules {
         return s.contains("ad_container")||s.contains("ad_overlay")||s.contains("rewarded_ad")
             ||s.contains("interstitial_ad")||s.contains("ad_countdown")||s.contains("ad_view")
             ||s.contains("ad_close")||s.contains("tt_splash")||s.contains("pangle")||s.contains("gdt")
-            ||s.contains("ksad")||s.contains("mbridge")||s.contains("unityads")||s.contains("applovin");
+            ||s.contains("ksad")||s.contains("mbridge")||s.contains("unityads")||s.contains("applovin")
+            ||s.contains("admob")||s.contains("vungle")||s.contains("ironsource")||s.contains("mintegral")
+            ||s.contains("byted")||s.contains("csj")||s.contains("com.google.android.gms.ads");
     }
     static boolean closeId(String raw){
         String s=norm(raw);
         return s.endsWith("/ad_close_button")||s.endsWith("/ad_close")||s.endsWith("/close_ad")
             ||s.endsWith("/close_ad_button")||s.endsWith("/interstitial_close_button")
             ||s.endsWith("/tt_splash_skip_btn")||s.endsWith("/iv_close")||s.endsWith("/btn_skip")
-            ||s.endsWith("/tv_skip")||s.endsWith("/layout_skip")||s.endsWith("/mjumpbtn")
-            ||s.endsWith("/close_button");
+            ||s.endsWith("/skip_btn")||s.endsWith("/tv_skip")||s.endsWith("/layout_skip")
+            ||s.endsWith("/btn_close")||s.endsWith("/tv_close")||s.endsWith("/img_close")
+            ||s.endsWith("/mjumpbtn")||s.endsWith("/close_button");
     }
     static boolean sdkMarker(String id,String className){
         String a=norm(id),b=norm(className);
         return adId(a)||b.contains("adactivity")||b.contains("splashad")||b.contains("interstitial")
             ||b.contains("rewardedad")||b.contains("adview")||b.contains("pangle")||b.contains("mbridge")
-            ||b.contains("applovin")||b.contains("unityads")||b.contains("ksad");
+            ||b.contains("applovin")||b.contains("unityads")||b.contains("ksad")||b.contains("admob")
+            ||b.contains("vungle")||b.contains("ironsource")||b.contains("mintegral")||b.contains("byted")
+            ||b.contains("csj")||b.contains("com.google.android.gms.ads");
     }
     static boolean redirect(String p){
         return p.equals("com.android.vending")||p.equals("com.android.chrome")||p.equals("org.mozilla.firefox")
