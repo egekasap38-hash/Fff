@@ -27,6 +27,8 @@ Android 11+ reklam kapatma asistanı. Uygulama telefonda bağımsız ve arka pla
 
 GitHub Actions, Android NDK/CMake, Tencent ncnn Android Vulkan paketi ve sabitlenmiş YOLO model dosyalarını derleme sırasında indirir. APK, Actions > Android APK > Artifacts altında BlackMan-AdAI-v0.3-YOLO adıyla çıkar.
 
+Yerel Android Studio/Gradle derlemesi için önce Android NDK 27.2.12479018 ve CMake 3.22.1 kurulu olmalı; ardından proje kökünde `bash scripts/prepare-yolo.sh` çalıştırıp `gradle assembleDebug` komutunu ver.
+
 ## Açık kaynak ve atıflar
 
 Bu proje GPL-3.0 lisanslıdır. Üçüncü taraf atıfları ve lisans metinleri THIRD_PARTY_NOTICES.md ve THIRD_PARTY_LICENSES/ içindedir.
