@@ -55,10 +55,11 @@ final class IconDetector {
         int nx=-dy,ny=dx;
         for(int t=2;t<=r;t++){
             int px=x+dx*t,py=y+dy*t;
-            int p1x=px+nx*3,p1y=py+ny*3,p2x=px-nx*3,p2y=py-ny*3;
-            if(!inside(px,py,w,h)||!inside(p1x,p1y,w,h)||!inside(p2x,p2y,w,h))return 0f;
+            if(!inside(px,py,w,h))return 0f;
             line+=g[py*w+px];
-            background+=(g[p1y*w+p1x]+g[p2y*w+p2x])*.5f;
+            float side=sideBackground(g,w,h,px,py,nx,ny);
+            if(side<0)return 0f;
+            background+=side;
             count++;
         }
         return count==0?0f:(line-background)/count;
@@ -69,15 +70,27 @@ final class IconDetector {
         int dx=1,dy=upper?1:-1,nx=-dy,ny=dx;
         for(int t=2;t<=r;t++){
             int px=apexX-t,py=apexY+(upper?-t:t);
-            int p1x=px+nx*3,p1y=py+ny*3,p2x=px-nx*3,p2y=py-ny*3;
-            if(!inside(px,py,w,h)||!inside(p1x,p1y,w,h)||!inside(p2x,p2y,w,h))return 0f;
+            if(!inside(px,py,w,h))return 0f;
             line+=g[py*w+px];
-            background+=(g[p1y*w+p1x]+g[p2y*w+p2x])*.5f;
+            float side=sideBackground(g,w,h,px,py,nx,ny);
+            if(side<0)return 0f;
+            background+=side;
             count++;
         }
         return count==0?0f:(line-background)/count;
     }
 
+    /** Trimmed local background estimate: avoids mistaking a plus sign for a diagonal X. */
+    private static float sideBackground(int[] g,int w,int h,int x,int y,int nx,int ny){
+        float sum=0f,min=Float.MAX_VALUE,max=-Float.MAX_VALUE;
+        for(int offset=2;offset<=4;offset++){
+            int ax=x+nx*offset,ay=y+ny*offset,bx=x-nx*offset,by=y-ny*offset;
+            if(!inside(ax,ay,w,h)||!inside(bx,by,w,h))return -1f;
+            int a=g[ay*w+ax],b=g[by*w+bx];
+            sum+=a+b;min=Math.min(min,Math.min(a,b));max=Math.max(max,Math.max(a,b));
+        }
+        return (sum-min-max)/4f;
+    }
     private static float aligned(float a,float b,float c,float d){
         float min=Math.min(Math.min(Math.abs(a),Math.abs(b)),Math.min(Math.abs(c),Math.abs(d)));
         boolean positive=a>0&&b>0&&c>0&&d>0;
