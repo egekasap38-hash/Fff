@@ -1,20 +1,21 @@
 package com.blackman.adai;
 public final class IconDetectorRegression {
  public static void main(String[] args){
-  testX(245,35,"bright X");
-  testX(25,235,"dark X");
+  testX(245,35,210,24,7,"bright corner X");
+  testX(25,235,120,200,3,"dark tiny center X");
+  testX(230,30,35,350,4,"small edge X");
   testPlus();
   testChevron();
   System.out.println("Icon detector regressions passed");
  }
- static void testX(int bg,int ink,String name){
-  int w=240,h=400,cx=210,cy=24,r=7;int[] g=new int[w*h];java.util.Arrays.fill(g,bg);
+ static void testX(int bg,int ink,int cx,int cy,int r,String name){
+  int w=240,h=400;int[] g=new int[w*h];java.util.Arrays.fill(g,bg);
   for(int t=-r;t<=r;t++){set(g,w,h,cx+t,cy+t,ink);set(g,w,h,cx+t,cy-t,ink);}
   IconDetector.Hit hit=IconDetector.findCloseX(g,w,h);
   check(hit!=null&&Math.abs(hit.x-cx)<=3&&Math.abs(hit.y-cy)<=3,name+" not found");
  }
  static void testPlus(){
-  int w=240,h=400,cx=210,cy=24,r=7;int[] g=new int[w*h];java.util.Arrays.fill(g,35);
+  int w=240,h=400,cx=120,cy=200,r=7;int[] g=new int[w*h];java.util.Arrays.fill(g,35);
   for(int t=-r;t<=r;t++){set(g,w,h,cx+t,cy,240);set(g,w,h,cx,cy+t,240);}
   check(IconDetector.findCloseX(g,w,h)==null,"plus sign mistaken for X");
  }

@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(Color.rgb(16,16,16));
         body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(22),dp(38),dp(22),dp(35));
         scroll.addView(body);setContentView(scroll);
-        label("BLACKMAN / AD AI",29);label("V0.6 • OCR + YOLO + ICON DETECTION",14);
+        label("BLACKMAN / AD AI",29);label("V0.7 • FAST HIDDEN ICON SCAN",14);
         stats=new TextView(this);stats.setTextColor(Color.WHITE);stats.setTextSize(16);body.addView(stats);
         label("Reklam motoru yalnız seçtiğin uygulamada çalışır. Ekran görüntüleri kaydedilmez ve dışarı gönderilmez.",14);
         button("1. Erişilebilirlik iznini aç",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));

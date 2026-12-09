@@ -67,7 +67,8 @@ public class AdService extends AccessibilityService {
     private boolean currentSafe(String pkg,int window){return currentAdState(pkg,window)>=0;}
     private void requestVision(String pkg,int window){
         long now=SystemClock.elapsedRealtime();
-        if(stopped||visionBusy||now-lastShot<1200||!Store.prefs(this).getBoolean("vision",true))return;
+        long scanGap=session.isEmpty()?1200L:850L;
+        if(stopped||visionBusy||now-lastShot<scanGap||!Store.prefs(this).getBoolean("vision",true))return;
         if(!pkg.equals(visualTarget)){clearVision();visualTarget=pkg;}
         final long generation=actionGeneration;
         visionBusy=true;lastShot=now;
@@ -422,7 +423,7 @@ public class AdService extends AccessibilityService {
                 boolean recentWindow=now-lastWindowChangeAt<3500;
                 boolean smallTree=s.visited<90&&now-lastShot>3500;
                 // Probe unknown/WebView screens periodically: ad creatives often expose no accessibility nodes.
-                boolean unknownScreenProbe=now-lastShot>(session.isEmpty()?2200:1200);
+                boolean unknownScreenProbe=now-lastShot>(session.isEmpty()?2200:850);
                 if(splashWindow||recentWindow||smallTree||unknownScreenProbe)requestVision(pkg,root.getWindowId());
                 if(!session.isEmpty()&&now-lastAd>18000&&!visionBusy&&noEvidenceFrames>=2)reset();
             }
