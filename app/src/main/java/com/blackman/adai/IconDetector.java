@@ -81,15 +81,16 @@ final class IconDetector {
     }
 
     /** Trimmed local background estimate: avoids mistaking a plus sign for a diagonal X. */
+    /** Median of nearby samples rejects crossing horizontal/vertical strokes (a plus sign). */
     private static float sideBackground(int[] g,int w,int h,int x,int y,int nx,int ny){
-        float sum=0f,min=Float.MAX_VALUE,max=-Float.MAX_VALUE;
+        int[] samples=new int[6];int index=0;
         for(int offset=2;offset<=4;offset++){
             int ax=x+nx*offset,ay=y+ny*offset,bx=x-nx*offset,by=y-ny*offset;
             if(!inside(ax,ay,w,h)||!inside(bx,by,w,h))return -1f;
-            int a=g[ay*w+ax],b=g[by*w+bx];
-            sum+=a+b;min=Math.min(min,Math.min(a,b));max=Math.max(max,Math.max(a,b));
+            samples[index++]=g[ay*w+ax];samples[index++]=g[by*w+bx];
         }
-        return (sum-min-max)/4f;
+        java.util.Arrays.sort(samples);
+        return (samples[2]+samples[3])*.5f;
     }
     private static float aligned(float a,float b,float c,float d){
         float min=Math.min(Math.min(Math.abs(a),Math.abs(b)),Math.min(Math.abs(c),Math.abs(d)));
