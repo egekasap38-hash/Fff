@@ -108,10 +108,6 @@ final class IconDetector {
         return bx<0?null:new Hit(bx,by,best);
     }
 
-    static float debugSkipScore(int[] g,int w,int h,int x,int y,int r,int gap){
-        return aligned(chevronArm(g,w,h,x,y,r,true),chevronArm(g,w,h,x,y,r,false),
-            chevronArm(g,w,h,x-gap,y,r,true),chevronArm(g,w,h,x-gap,y,r,false));
-    }
     private static float arm(int[] g,int w,int h,int x,int y,int r,int dx,int dy){
         float line=0f,background=0f;int count=0;
         int nx=-dy,ny=dx;

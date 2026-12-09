@@ -24,9 +24,7 @@ public final class IconDetectorRegression {
    set(g,w,h,214-t,y-t,235);set(g,w,h,214-t,y+t,235);
    set(g,w,h,214-gap-t,y-t,235);set(g,w,h,214-gap-t,y+t,235);
   }
-  System.out.println("debug skip score="+IconDetector.debugSkipScore(g,w,h,214,y,r,gap));
   IconDetector.Hit hit=IconDetector.findSkipChevron(g,w,h);
-  System.out.println("debug skip hit="+(hit==null?"null":hit.x+","+hit.y+" score="+hit.score));
   check(hit!=null&&Math.abs(hit.y-y)<=3,"double-chevron skip glyph not found");
  }
  static void testSingleChevron(){
