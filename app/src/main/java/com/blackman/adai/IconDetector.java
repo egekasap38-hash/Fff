@@ -6,7 +6,7 @@ final class IconDetector {
         final int x,y; final float score;
         Hit(int x,int y,float score){this.x=x;this.y=y;this.score=score;}
     }
-    private static final int[] RADII={3,4,5,6,8,10,12};
+    private static final int[] RADII={3,4,5,7,9,12};
     private IconDetector(){}
 
     static Hit findCloseX(int[] g,int w,int h){
@@ -55,7 +55,7 @@ final class IconDetector {
         int nx=-dy,ny=dx;
         for(int t=2;t<=r;t++){
             int px=x+dx*t,py=y+dy*t;
-            int p1x=px+nx*2,p1y=py+ny*2,p2x=px-nx*2,p2y=py-ny*2;
+            int p1x=px+nx*3,p1y=py+ny*3,p2x=px-nx*3,p2y=py-ny*3;
             if(!inside(px,py,w,h)||!inside(p1x,p1y,w,h)||!inside(p2x,p2y,w,h))return 0f;
             line+=g[py*w+px];
             background+=(g[p1y*w+p1x]+g[p2y*w+p2x])*.5f;
@@ -69,7 +69,7 @@ final class IconDetector {
         int dx=1,dy=upper?1:-1,nx=-dy,ny=dx;
         for(int t=2;t<=r;t++){
             int px=apexX-t,py=apexY+(upper?-t:t);
-            int p1x=px+nx*2,p1y=py+ny*2,p2x=px-nx*2,p2y=py-ny*2;
+            int p1x=px+nx*3,p1y=py+ny*3,p2x=px-nx*3,p2y=py-ny*3;
             if(!inside(px,py,w,h)||!inside(p1x,p1y,w,h)||!inside(p2x,p2y,w,h))return 0f;
             line+=g[py*w+px];
             background+=(g[p1y*w+p1x]+g[p2y*w+p2x])*.5f;
@@ -88,7 +88,9 @@ final class IconDetector {
         return min;
     }
     private static boolean edgeZone(int x,int y,int w,int h){
-        return y<h*.30f||y>h*.70f||x<w*.18f||x>w*.82f;
+        boolean left=x<w*.14f,right=x>w*.86f;
+        boolean upper=y<h*.32f,lower=y>h*.68f;
+        return (upper||lower)&&(x<w*.32f||x>w*.68f)||left||right;
     }
     private static boolean valid(int[] g,int w,int h){return g!=null&&w>24&&h>24&&g.length>=w*h;}
     private static boolean inside(int x,int y,int w,int h){return x>=0&&y>=0&&x<w&&y<h;}
