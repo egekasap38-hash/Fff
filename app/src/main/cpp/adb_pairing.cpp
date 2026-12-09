@@ -4,8 +4,17 @@
  * See THIRD_PARTY_LICENSES/SHIZUKU-APACHE-2.0.txt.
  */
 
-#include <stdint.h>
-#include <stddef.h>
+#include <cstdint>
+#include <cstddef>
+using std::uint8_t;
+using std::int8_t;
+using std::uint16_t;
+using std::int16_t;
+using std::uint32_t;
+using std::int32_t;
+using std::uint64_t;
+using std::int64_t;
+using std::size_t;
 #include <jni.h>
 #include <dirent.h>
 #include <cstring>
