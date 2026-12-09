@@ -105,8 +105,8 @@ public class MainActivity extends Activity {
             }).setNegativeButton("İptal",null).show();
     }
     void manageRules(){
-        String pkg=p.getString("target","");
-        if(pkg.isEmpty()){Toast.makeText(this,"Önce hedef uygulamayı seç.",Toast.LENGTH_SHORT).show();return;}
+        String pkg=p.getString("foreground","");
+        if(pkg.isEmpty()){Toast.makeText(this,"Önce reklamın bulunduğu uygulamayı aç; otomatik algılanmasını bekle.",Toast.LENGTH_SHORT).show();return;}
         List<RuleStore.Rule> all=RuleStore.all(this);
         ArrayList<Integer> indexes=new ArrayList<>();ArrayList<String> labels=new ArrayList<>();
         for(int i=0;i<all.size();i++)if(all.get(i).packageName.equals(pkg)){indexes.add(i);labels.add(all.get(i).label());}
