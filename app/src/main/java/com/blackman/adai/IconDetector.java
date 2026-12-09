@@ -32,10 +32,10 @@ final class IconDetector {
     static Hit findSkipChevron(int[] g,int w,int h){
         if(!valid(g,w,h))return null;
         float best=0f;int bx=-1,by=-1;
-        for(int r:new int[]{3,4,5,6,8,10}){
-            for(int gap=r;gap<=r+4;gap++){
+        for(int r:new int[]{3,4,5,7,9}){
+            for(int gap=r;gap<=r+2;gap++){
                 for(int y=r+3;y<h-r-3;y+=2)for(int x=2*r+gap+3;x<w-r-3;x+=2){
-                    if(!edgeZone(x,y,w,h))continue;
+                    if(!skipZone(x,y,w,h))continue;
                     float a=chevronArm(g,w,h,x,y,r,true);
                     float b=chevronArm(g,w,h,x,y,r,false);
                     float c=chevronArm(g,w,h,x-gap,y,r,true);
@@ -100,6 +100,9 @@ final class IconDetector {
         float max=Math.max(Math.max(Math.abs(a),Math.abs(b)),Math.max(Math.abs(c),Math.abs(d)));
         if(max>min*3.5f+18f)return 0f;
         return min;
+    }
+    private static boolean skipZone(int x,int y,int w,int h){
+        return (x<w*.22f||x>w*.72f)&&(y<h*.35f||y>h*.65f);
     }
     private static boolean edgeZone(int x,int y,int w,int h){
         boolean left=x<w*.14f,right=x>w*.86f;
