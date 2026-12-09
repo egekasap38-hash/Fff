@@ -200,7 +200,7 @@ public class AdService extends AccessibilityService {
         SharedPreferences prefs=Store.prefs(this);
         if(!closeConfirmation&&!skipCandidate&&hit.score<1000&&visualAttempts>0&&prefs.getBoolean("backFirst",true)&&!backTried){
             backTried=true;backAt=now;attempts++;lastAction=now;pending=true;
-            performGlobalAction(GLOBAL_ACTION_BACK);
+            sendBack();
             Store.log(this,"BACK first: visual ad evidence confirmed; waiting before X fallback");
             return;
         }
@@ -221,7 +221,7 @@ public class AdService extends AccessibilityService {
     };
     @Override protected void onServiceConnected(){
         stopped=false;Store.prefs(this).edit().putBoolean("connected",true).apply();
-        Store.log(this,"Service connected");
+        Store.log(this,"Service connected");\n        AdbController.getInstance(this).startDiscovery(null);
         resolveHomePackage();
         try{yolo=new YoloSkipDetector(this);if(yolo.isReady()&&Store.prefs(this).getBoolean("vision",true)&&Store.prefs(this).getBoolean("yolo",true))yolo.warmUp();else Store.log(this,"YOLO unavailable or disabled; OCR/template fallback active");}
         catch(Throwable t){Store.log(this,"YOLO init unavailable: "+t.getClass().getSimpleName());}
@@ -339,7 +339,7 @@ public class AdService extends AccessibilityService {
             if(c!=null){try{inspect(c,s,depth+1,pkg);}finally{c.recycle();}}
         }
     }
-    private void scan(){
+    private void sendBack(){\n        AdbController.getInstance(this).sendBack(() -> performGlobalAction(GLOBAL_ACTION_BACK));\n    }\n\n    private void scan(){
         SharedPreferences p=Store.prefs(this);
         if(!p.getBoolean("enabled",false)){
             reset();targetEnteredAt=0;trackedTarget="";
@@ -361,7 +361,7 @@ public class AdService extends AccessibilityService {
                         Store.increment(this,"redirects");Store.log(this,"Ad redirect detected: "+pkg);
                     }
                     if(now-redirectAt>500&&redirectTries<2&&now-lastAction>1100){
-                        redirectTries++;lastAction=now;performGlobalAction(GLOBAL_ACTION_BACK);
+                        redirectTries++;lastAction=now;sendBack();
                         Store.log(this,"Redirect BACK "+redirectTries);
                     }
                     return;
@@ -418,7 +418,7 @@ public class AdService extends AccessibilityService {
                 if(!Rules.eligible(true,false,true,stable,now-began)||now-lastAction<1600)return;
                 if(!s.closeConfirmation&&!s.skipCandidate&&s.customCoordinate&&p.getBoolean("backFirst",true)&&!backTried){
                     backTried=true;backAt=now;attempts++;lastAction=now;pending=true;
-                    performGlobalAction(GLOBAL_ACTION_BACK);Store.log(this,"BACK first: ad evidence confirmed; waiting before close-button fallback");
+                    sendBack();Store.log(this,"BACK first: ad evidence confirmed; waiting before close-button fallback");
                     return;
                 }
                 if(!s.closeConfirmation&&!s.skipCandidate&&backTried&&now-backAt<900)return;

@@ -19,7 +19,7 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           MANAGER="$(find "$SDK/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)"
           test -n "$MANAGER"
-          "$MANAGER" --install 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+          "$MANAGER" --install 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.31.0'
       - name: Download pinned ncnn and YOLO assets
         shell: bash
         run: |
@@ -46,6 +46,7 @@ jobs:
           cp THIRD_PARTY_LICENSES/NCNN-LICENSE.txt app/src/main/assets/NCNN-LICENSE.txt
           cp THIRD_PARTY_LICENSES/MAD-EYE-MIT-LICENSE.txt app/src/main/assets/MAD-EYE-MIT-LICENSE.txt
           cp THIRD_PARTY_LICENSES/VLM-BENCH-MIT-LICENSE.txt app/src/main/assets/VLM-BENCH-MIT-LICENSE.txt
+          cp THIRD_PARTY_LICENSES/SHIZUKU-APACHE-2.0.txt app/src/main/assets/SHIZUKU-APACHE-2.0.txt
           cp LICENSE app/src/main/assets/GPL-3.0-LICENSE.txt
           cp THIRD_PARTY_NOTICES.md app/src/main/assets/THIRD_PARTY_NOTICES.md
           test -s app/src/main/assets/yolo.ncnn.param
@@ -63,6 +64,6 @@ jobs:
         run: gradle --no-daemon --stacktrace assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: BlackMan-AdAI-v0.8
+          name: BlackMan-AdAI-v0.9-embedded-adb
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
