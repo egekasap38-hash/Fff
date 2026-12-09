@@ -98,7 +98,7 @@ final class IconDetector {
             for(int r=2;r<=4;r++){
                 float single=singleChevronScore(g,w,h,x,y,r);
                 if(single>q){q=single;chosenGap=0;}
-                for(int gap=r;gap<=r+4;gap++){
+                for(int gap=r;gap<=r+6;gap++){
                     float doubleScore=doubleChevronScore(g,w,h,x,y,r,gap);
                     if(doubleScore>q){q=doubleScore;chosenGap=gap;}
                 }
@@ -128,7 +128,7 @@ final class IconDetector {
                         if(score>15f&&score>best){best=score;bx=x;by=y;}
                     }
                 }else{
-                    for(int r=2;r<=9;r++)for(int gap=Math.max(2,r-1);gap<=r+4;gap++){
+                    for(int r=2;r<=9;r++)for(int gap=Math.max(2,r-1);gap<=r+6;gap++){
                         float score=doubleChevronScore(g,w,h,x,y,r,gap);
                         if(score>9f&&score>best){best=score;bx=x-gap/2;by=y;}
                     }
