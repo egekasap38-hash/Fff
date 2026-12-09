@@ -6,6 +6,7 @@ public final class IconDetectorRegression {
   testX(230,30,35,350,4,"small edge X");
   testPlus();
   testChevron();
+  testSingleChevron();
   System.out.println("Icon detector regressions passed");
  }
  static void testX(int bg,int ink,int cx,int cy,int r,String name){
@@ -27,6 +28,14 @@ public final class IconDetectorRegression {
   }
   IconDetector.Hit hit=IconDetector.findSkipChevron(g,w,h);
   check(hit!=null&&Math.abs(hit.y-y)<=3,"double-chevron skip glyph not found");
+ }
+ static void testSingleChevron(){
+  int w=240,h=400,y=24,r=5,apex=214;int[] g=new int[w*h];java.util.Arrays.fill(g,30);
+  for(int t=0;t<=r;t++){
+   set(g,w,h,apex-t,y-t,235);set(g,w,h,apex-t,y+t,235);
+  }
+  IconDetector.Hit hit=IconDetector.findSkipChevron(g,w,h);
+  check(hit!=null&&Math.abs(hit.y-y)<=3,"single tiny skip chevron not found");
  }
  static void set(int[] g,int w,int h,int x,int y,int v){if(x>=0&&y>=0&&x<w&&y<h)g[y*w+x]=v;}
  static void check(boolean v,String msg){if(!v)throw new AssertionError(msg);}
