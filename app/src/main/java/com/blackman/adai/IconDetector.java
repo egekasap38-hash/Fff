@@ -71,10 +71,10 @@ final class IconDetector {
 
     private static float quickX(int[] g,int w,int h,int x,int y){
         // One short-radius probe catches 1px strokes without a multi-scale full-screen loop.
-        float a=arm(g,w,h,x,y,3,1,1);
-        float b=arm(g,w,h,x,y,3,-1,-1);
-        float c=arm(g,w,h,x,y,3,1,-1);
-        float d=arm(g,w,h,x,y,3,-1,1);
+        float a=arm(g,w,h,x,y,2,1,1);
+        float b=arm(g,w,h,x,y,2,-1,-1);
+        float c=arm(g,w,h,x,y,2,1,-1);
+        float d=arm(g,w,h,x,y,2,-1,1);
         return aligned(a,b,c,d);
     }
     private static float scoreX(int[] g,int w,int h,int x,int y,int r){
