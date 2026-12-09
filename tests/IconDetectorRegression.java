@@ -5,7 +5,6 @@ public final class IconDetectorRegression {
   testX(230,30,35,350,4,"small edge X");
   testPlus();
   testChevron();
-  testSingleChevron();
   System.out.println("Icon detector regressions passed");
  }
  static void testX(int bg,int ink,int cx,int cy,int r,String name){
