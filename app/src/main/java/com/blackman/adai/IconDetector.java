@@ -183,11 +183,10 @@ final class IconDetector {
         if(!inside(ax,ay,w,h)||!inside(bx,by,w,h)||!inside(cx,cy,w,h)
             ||!inside(dx,dy,w,h)||!inside(ex,ey,w,h)||!inside(fx,fy,w,h))return -1f;
         int a=g[ay*w+ax],b=g[by*w+bx],c=g[cy*w+cx],d=g[dy*w+dx],e=g[ey*w+ex],f=g[fy*w+fx],t;
-        if(a>b){t=a;a=b;b=t;} if(c>d){t=c;c=d;d=t;} if(e>f){t=e;e=f;f=t;}
-        if(a>c){t=a;a=c;c=t;} if(b>d){t=b;b=d;d=t;} if(e>b){t=e;e=b;b=t;}
-        if(d>e){t=d;d=e;e=t;} if(b>c){t=b;b=c;c=t;} if(d>f){t=d;d=f;f=t;}
-        if(c>e){t=c;c=e;e=t;} if(b>c){t=b;b=c;c=t;} if(d>e){t=d;d=e;e=t;}
-        if(c>d){t=c;c=d;d=t;}
+        if(a>b){t=a;a=b;b=t;} if(a>c){t=a;a=c;c=t;} if(a>d){t=a;a=d;d=t;} if(a>e){t=a;a=e;e=t;} if(a>f){t=a;a=f;f=t;}
+        if(b>c){t=b;b=c;c=t;} if(b>d){t=b;b=d;d=t;} if(b>e){t=b;b=e;e=t;} if(b>f){t=b;b=f;f=t;}
+        if(c>d){t=c;c=d;d=t;} if(c>e){t=c;c=e;e=t;} if(c>f){t=c;c=f;f=t;}
+        if(d>e){t=d;d=e;e=t;} if(d>f){t=d;d=f;f=t;} if(e>f){t=e;e=f;f=t;}
         return (c+d)*.5f;
     }
     private static float aligned(float a,float b,float c,float d){
