@@ -235,8 +235,8 @@ public class AdService extends AccessibilityService {
         if(windowEvent||(type==AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED&&now-lastWindowChangeAt>800))
             lastWindowChangeAt=now;
         boolean relevant=windowEvent||type==AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-            ||type==AccessibilityEvent.TYPE_VIEW_SCROLLED||type==AccessibilityEvent.TYPE_VIEW_CLICKED;
-        if(relevant&&now-lastEventScanAt>=280){
+            ||(!session.isEmpty()&&(type==AccessibilityEvent.TYPE_VIEW_SCROLLED||type==AccessibilityEvent.TYPE_VIEW_CLICKED));
+        if(relevant&&now-lastEventScanAt>=350){
             lastEventScanAt=now;h.removeCallbacks(tick);h.post(tick);
         }
     }
