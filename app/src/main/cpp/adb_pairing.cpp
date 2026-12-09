@@ -4,6 +4,8 @@
  * See THIRD_PARTY_LICENSES/SHIZUKU-APACHE-2.0.txt.
  */
 
+#include <stdint.h>
+#include <stddef.h>
 #include <jni.h>
 #include <dirent.h>
 #include <cstring>
