@@ -16,7 +16,7 @@ final class Vision {
     static Hit find(Bitmap original){
         int ow=original.getWidth(),oh=original.getHeight();
         // Keep enough detail for tiny icons while bounding pixel work on large tablets.
-        float scale=Math.min(960f/Math.max(ow,oh),1f);
+        float scale=Math.min(1280f/Math.max(ow,oh),1f);
         int w=Math.max(1,Math.round(ow*scale)),h=Math.max(1,Math.round(oh*scale));
         Bitmap b=Bitmap.createScaledBitmap(original,w,h,true);
         int[] g=new int[w*h];b.getPixels(g,0,w,0,0,w,h);if(b!=original)b.recycle();
@@ -155,7 +155,7 @@ final class Vision {
     static Hit findSkipIcon(Bitmap original){return findIcon(original,true);}
     private static Hit findIcon(Bitmap original,boolean skip){
         int ow=original.getWidth(),oh=original.getHeight();
-        float scale=Math.min(800f/Math.min(ow,oh),1.5f);
+        float scale=Math.min(1280f/Math.max(ow,oh),1f);
         int w=Math.max(1,Math.round(ow*scale)),h=Math.max(1,Math.round(oh*scale));
         Bitmap b=Bitmap.createScaledBitmap(original,w,h,true);
         try{

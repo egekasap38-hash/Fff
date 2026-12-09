@@ -63,6 +63,6 @@ jobs:
         run: gradle --no-daemon --stacktrace assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: BlackMan-AdAI-v0.7
+          name: BlackMan-AdAI-v0.8
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

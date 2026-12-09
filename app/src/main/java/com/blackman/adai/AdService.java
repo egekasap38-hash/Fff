@@ -15,8 +15,8 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 public class AdService extends AccessibilityService {
     private final Handler h=new Handler(Looper.getMainLooper());
     private final ExecutorService visionWorker=Executors.newSingleThreadExecutor();
-    private String session="",lastCandidate="",redirectPackage="",visualTarget="",trackedTarget="";
-    private long began,lastAd,lastAction,redirectAt,backAt,targetEnteredAt,lastWindowChangeAt;
+    private String session="",lastCandidate="",redirectPackage="",visualTarget="",trackedTarget="",homePackage="";
+    private long began,lastAd,lastAction,redirectAt,backAt,targetEnteredAt,lastWindowChangeAt,lastEventScanAt;
     private int stable,attempts,redirectTries;
     private boolean backTried,pending,closedCandidate,nodeGestureTried;
     private volatile boolean visionBusy,stopped;
@@ -46,9 +46,25 @@ public class AdService extends AccessibilityService {
         }
         return countdownConfirmed;
     }
+    private boolean isSupportedForeground(String pkg){
+        if(pkg==null||pkg.isEmpty())return false;
+        if(pkg.equals(getPackageName()))return Store.prefs(this).getBoolean("demoMode",false);
+        if(pkg.equals(homePackage)||pkg.equals("com.android.systemui")||pkg.equals("com.android.settings")
+            ||pkg.equals("com.android.permissioncontroller")||pkg.equals("com.google.android.permissioncontroller")
+            ||pkg.equals("com.android.packageinstaller")||pkg.equals("com.google.android.packageinstaller"))return false;
+        String lower=pkg.toLowerCase(java.util.Locale.ROOT);
+        return !lower.contains("inputmethod")&&!lower.contains("keyboard");
+    }
+    private void resolveHomePackage(){
+        try{
+            Intent home=new Intent(Intent.ACTION_MAIN);home.addCategory(Intent.CATEGORY_HOME);
+            android.content.pm.ResolveInfo info=getPackageManager().resolveActivity(home,android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+            homePackage=info==null||info.activityInfo==null?"":info.activityInfo.packageName;
+        }catch(Throwable ignored){homePackage="";}
+    }
     private int currentAdState(String pkg,int window){
         SharedPreferences p=Store.prefs(this);
-        if(stopped||!p.getBoolean("enabled",false)||!p.getBoolean("vision",true)||!pkg.equals(p.getString("target","")))return -1;
+        if(stopped||!p.getBoolean("enabled",false)||!p.getBoolean("vision",true)||!isSupportedForeground(pkg))return -1;
         AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null)return -1;
         Scan q=new Scan();q.rules=RuleStore.forPackage(this,pkg);
         try{
@@ -67,7 +83,7 @@ public class AdService extends AccessibilityService {
     private boolean currentSafe(String pkg,int window){return currentAdState(pkg,window)>=0;}
     private void requestVision(String pkg,int window){
         long now=SystemClock.elapsedRealtime();
-        long scanGap=session.isEmpty()?1200L:850L;
+        long scanGap=session.isEmpty()?1800L:900L;
         if(stopped||visionBusy||now-lastShot<scanGap||!Store.prefs(this).getBoolean("vision",true))return;
         if(!pkg.equals(visualTarget)){clearVision();visualTarget=pkg;}
         final long generation=actionGeneration;
@@ -200,12 +216,13 @@ public class AdService extends AccessibilityService {
     private final Runnable tick=new Runnable(){
         public void run(){
             try{scan();}catch(RuntimeException e){Store.log(AdService.this,"scan error: "+e.getClass().getSimpleName());}
-            h.postDelayed(this,450);
+            h.postDelayed(this,session.isEmpty()?1000:350);
         }
     };
     @Override protected void onServiceConnected(){
         stopped=false;Store.prefs(this).edit().putBoolean("connected",true).apply();
         Store.log(this,"Service connected");
+        resolveHomePackage();
         try{yolo=new YoloSkipDetector(this);if(yolo.isReady()&&Store.prefs(this).getBoolean("vision",true)&&Store.prefs(this).getBoolean("yolo",true))yolo.warmUp();else Store.log(this,"YOLO unavailable or disabled; OCR/template fallback active");}
         catch(Throwable t){Store.log(this,"YOLO init unavailable: "+t.getClass().getSimpleName());}
         h.removeCallbacks(tick);h.post(tick);
@@ -214,9 +231,14 @@ public class AdService extends AccessibilityService {
         if(e==null)return;
         int type=e.getEventType();
         long now=SystemClock.elapsedRealtime();
-        if(type==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED||type==AccessibilityEvent.TYPE_WINDOWS_CHANGED
-            ||(type==AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED&&now-lastWindowChangeAt>6000))
+        boolean windowEvent=type==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED||type==AccessibilityEvent.TYPE_WINDOWS_CHANGED;
+        if(windowEvent||(type==AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED&&now-lastWindowChangeAt>800))
             lastWindowChangeAt=now;
+        boolean relevant=windowEvent||type==AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+            ||type==AccessibilityEvent.TYPE_VIEW_SCROLLED||type==AccessibilityEvent.TYPE_VIEW_CLICKED;
+        if(relevant&&now-lastEventScanAt>=280){
+            lastEventScanAt=now;h.removeCallbacks(tick);h.post(tick);
+        }
     }
     @Override public void onInterrupt(){reset();}
     @Override public boolean onUnbind(Intent i){stop();return super.onUnbind(i);}
@@ -228,7 +250,7 @@ public class AdService extends AccessibilityService {
     }
     private void stop(){
         stopped=true;h.removeCallbacks(tick);
-        Store.prefs(this).edit().putBoolean("connected",false).apply();reset();targetEnteredAt=0;
+        Store.prefs(this).edit().putBoolean("connected",false).putString("foreground","").apply();reset();targetEnteredAt=0;
     }
     private void reset(){
         session=lastCandidate=redirectPackage="";
@@ -319,31 +341,41 @@ public class AdService extends AccessibilityService {
     }
     private void scan(){
         SharedPreferences p=Store.prefs(this);
-        if(!p.getBoolean("enabled",false)){reset();targetEnteredAt=0;return;}
+        if(!p.getBoolean("enabled",false)){
+            reset();targetEnteredAt=0;trackedTarget="";
+            p.edit().putString("foreground","").apply();return;
+        }
         AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null)return;
         Scan s=new Scan();
         try{
             long now=SystemClock.elapsedRealtime();
-            String pkg=String.valueOf(root.getPackageName()),target=p.getString("target","");
-            if(target.isEmpty()){reset();targetEnteredAt=0;trackedTarget="";return;}
-            if(!target.equals(trackedTarget)){trackedTarget=target;reset();targetEnteredAt=0;lastWindowChangeAt=now;}
-            if(!pkg.equals(target)){
-                if(p.getBoolean("redirect",true)&&!session.isEmpty()&&Rules.redirect(pkg)&&now-lastAd<10000){
-                    if(!pkg.equals(redirectPackage)){redirectPackage=pkg;redirectAt=now;redirectTries=0;
-                        Store.increment(this,"redirects");Store.log(this,"Ad redirect detected: "+pkg);}
+            String pkg=String.valueOf(root.getPackageName());
+            if(!isSupportedForeground(pkg)){
+                if(!pkg.equals(trackedTarget)){reset();trackedTarget=pkg;targetEnteredAt=0;}
+                p.edit().putString("foreground","").apply();return;
+            }
+            if(!pkg.equals(trackedTarget)){
+                if(p.getBoolean("redirect",true)&&!session.isEmpty()&&pending&&Rules.redirect(pkg)&&now-lastAd<10000){
+                    if(!pkg.equals(redirectPackage)){
+                        redirectPackage=pkg;redirectAt=now;redirectTries=0;
+                        Store.increment(this,"redirects");Store.log(this,"Ad redirect detected: "+pkg);
+                    }
                     if(now-redirectAt>500&&redirectTries<2&&now-lastAction>1100){
                         redirectTries++;lastAction=now;performGlobalAction(GLOBAL_ACTION_BACK);
                         Store.log(this,"Redirect BACK "+redirectTries);
                     }
-                }else if(!session.isEmpty()&&pending&&now-lastAction>1000){
+                    return;
+                }
+                if(!session.isEmpty()&&pending&&now-lastAction>1000){
                     if(backTried){Store.increment(this,"closed");Store.log(this,"BACK dismissed the ad and left its overlay");}
-                    else Store.log(this,"Ad flow left target app after close action");
-                    reset();targetEnteredAt=0;
-                }else{reset();targetEnteredAt=0;}
-                return;
+                    else Store.log(this,"Ad flow left foreground app after close action");
+                }
+                reset();trackedTarget=pkg;targetEnteredAt=0;lastWindowChangeAt=now;
+                p.edit().putString("foreground",pkg).apply();
+                Store.log(this,"Foreground app detected: "+pkg);
             }
             if(targetEnteredAt==0){targetEnteredAt=now;lastWindowChangeAt=now;}
-            if(!redirectPackage.isEmpty()){Store.log(this,"Returned to selected application");redirectPackage="";}
+            if(!redirectPackage.isEmpty()){Store.log(this,"Returned to foreground application");redirectPackage="";}
             s.rules=RuleStore.forPackage(this,pkg);
             inspect(root,s,0,pkg);
             finishScan(s);
@@ -419,11 +451,10 @@ public class AdService extends AccessibilityService {
                 if(!session.isEmpty()&&pending&&now-lastAction>5500&&now-lastAdFrame>5000&&noEvidenceFrames>=2&&!visionBusy){
                     Store.increment(this,"closed");Store.log(this,"Estimated close: two non-ad OCR frames after action");reset();return;
                 }
-                boolean splashWindow=now-targetEnteredAt<12000;
-                boolean recentWindow=now-lastWindowChangeAt<3500;
+                boolean splashWindow=now-targetEnteredAt<5500;
+                boolean recentWindow=now-lastWindowChangeAt<2500;
                 boolean smallTree=s.visited<90&&now-lastShot>3500;
-                // Probe unknown/WebView screens periodically: ad creatives often expose no accessibility nodes.
-                boolean unknownScreenProbe=now-lastShot>(session.isEmpty()?2200:850);
+                boolean unknownScreenProbe=now-lastShot>(session.isEmpty()?5000:900);
                 if(splashWindow||recentWindow||smallTree||unknownScreenProbe)requestVision(pkg,root.getWindowId());
                 if(!session.isEmpty()&&now-lastAd>18000&&!visionBusy&&noEvidenceFrames>=2)reset();
             }

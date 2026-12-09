@@ -18,12 +18,12 @@ public class MainActivity extends Activity {
     final Runnable refresh=new Runnable(){
         public void run(){
             if(stats!=null){
-                String target=p.getString("target","Seçilmedi");
+                String foreground=p.getString("foreground","");
                 stats.setText("Algılanan: "+p.getInt("seen",0)+" | Kapanan: "+p.getInt("closed",0)
                     +"\nYönlendirme: "+p.getInt("redirects",0)
                     +"\nServis: "+(serviceEnabled()?"İzin açık":"İzin kapalı")
-                    +"\nHedef: "+target
-                    +"\nÖzel kural: "+RuleStore.count(MainActivity.this,target)
+                    +"\nÖn plandaki uygulama: "+(foreground.isEmpty()?"Henüz algılanmadı":foreground)
+                    +"\nUygulamaya özel kural: "+(foreground.isEmpty()?0:RuleStore.count(MainActivity.this,foreground))
                     +"\nYOLO: "+(p.getBoolean("yolo",true)?"Açık":"Kapalı"));
             }
             handler.postDelayed(this,1000);
@@ -55,12 +55,12 @@ public class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(Color.rgb(16,16,16));
         body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(22),dp(38),dp(22),dp(35));
         scroll.addView(body);setContentView(scroll);
-        label("BLACKMAN / AD AI",29);label("V0.7 • FAST HIDDEN ICON SCAN",14);
+        label("BLACKMAN / AD AI",29);label("V0.8 • ALL APPS / PHONE OPTIMIZED",14);
         stats=new TextView(this);stats.setTextColor(Color.WHITE);stats.setTextSize(16);body.addView(stats);
-        label("Reklam motoru yalnız seçtiğin uygulamada çalışır. Ekran görüntüleri kaydedilmez ve dışarı gönderilmez.",14);
+        label("Uygulama seçmene gerek yok. O an ekranda açık olan uygulama otomatik izlenir; arka plandaki uygulamalara dokunulmaz. Analiz cihaz üzerinde yapılır.",14);
         button("1. Erişilebilirlik iznini aç",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        button("2. Hedef uygulama seç",this::selectTarget);
-        button("3. Uygulamaya özel kural ekle",this::addRule);
+        label("Uygulama seçimi yok: açık uygulama otomatik algılanır.",14);
+        button("Açık uygulamaya özel kural ekle",this::addRule);
         button("Özel kuralları yönet / sil",this::manageRules);
         toggle("Otomatik kapatma","enabled",false);
         toggle("Önce Android geri tuşunu dene","backFirst",true);
@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
         toggle("Görsel X + yerel OCR","vision",true);
         toggle("YOLO11n görsel buton algılama","yolo",true);
         button("Yerel reklam testi (reklam ağı yok)",()->{
-            p.edit().putString("target",getPackageName()).putBoolean("enabled",true).apply();
+            p.edit().putBoolean("demoMode",true).putBoolean("enabled",true).apply();
             startActivity(new Intent(this,DemoActivity.class));
         });
         button("İşlem kayıtlarını görüntüle",()->{
@@ -83,25 +83,9 @@ public class MainActivity extends Activity {
         label("Algılama sırası: erişilebilirlik ID/metin → reklam kanıtı ve geri sayım → yerel OCR → YOLO → X şablonu. Yanlış tıklamayı azaltmak için görsel hedef iki karede doğrulanır.",13);
         label("Özel koordinat kuralı yalnız reklam göstergesi algılandığında kullanılır. Reklam içindeki yükle / satın al düğmeleri hedef alınmaz.",13);
     }
-    void selectTarget(){
-        Intent i=new Intent(Intent.ACTION_MAIN);i.addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> apps=getPackageManager().queryIntentActivities(i,0);
-        TreeMap<String,String> list=new TreeMap<>();
-        for(ResolveInfo ri:apps){
-            String pkg=ri.activityInfo.packageName;
-            if(!pkg.equals(getPackageName())&&!Rules.redirect(pkg)&&!pkg.equals("com.android.settings")&&!pkg.equals("com.android.systemui"))
-                list.put(ri.loadLabel(getPackageManager())+" ("+pkg+")",pkg);
-        }
-        String[] names=list.keySet().toArray(new String[0]);
-        new AlertDialog.Builder(this).setTitle("Otomasyon için uygulama seç")
-            .setItems(names,(d,n)->{
-                p.edit().putString("target",list.get(names[n])).apply();
-                Store.log(this,"Selected target: "+list.get(names[n]));
-            }).setNegativeButton("İptal",null).show();
-    }
     void addRule(){
-        String pkg=p.getString("target","");
-        if(pkg.isEmpty()){Toast.makeText(this,"Önce hedef uygulamayı seç.",Toast.LENGTH_SHORT).show();return;}
+        String pkg=p.getString("foreground","");
+        if(pkg.isEmpty()){Toast.makeText(this,"Önce reklamın bulunduğu uygulamayı aç; otomatik algılanmasını bekle.",Toast.LENGTH_SHORT).show();return;}
         LinearLayout form=new LinearLayout(this);form.setOrientation(1);form.setPadding(dp(18),dp(8),dp(18),0);
         EditText id=field("Buton kaynak ID (opsiyonel)",InputType.TYPE_CLASS_TEXT);
         EditText text=field("Buton yazısı / açıklaması (opsiyonel)",InputType.TYPE_CLASS_TEXT);
@@ -134,6 +118,10 @@ public class MainActivity extends Activity {
                 .setNegativeButton("İptal",null).show();
         }).setNegativeButton("Kapat",null).show();
     }
-    @Override protected void onResume(){super.onResume();handler.removeCallbacks(refresh);handler.post(refresh);}
+    @Override protected void onResume(){
+        super.onResume();
+        p.edit().putBoolean("demoMode",false).putString("foreground","").apply();
+        handler.removeCallbacks(refresh);handler.post(refresh);
+    }
     @Override protected void onPause(){handler.removeCallbacks(refresh);super.onPause();}
 }
