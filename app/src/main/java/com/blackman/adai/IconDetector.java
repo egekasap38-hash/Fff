@@ -175,17 +175,20 @@ final class IconDetector {
         return count==0?0f:(line-background)/count;
     }
 
-    // Allocation-free trimmed mean of six local samples. This is hot-path code.
+    // Allocation-free median of six local samples; rejects perpendicular plus-sign strokes.
     private static float sideBackground(int[] g,int w,int h,int x,int y,int nx,int ny){
-        int aX=x+nx*2,aY=y+ny*2,bX=x-nx*2,bY=y-ny*2;
-        int cX=x+nx*3,cY=y+ny*3,dX=x-nx*3,dY=y-ny*3;
-        int eX=x+nx*4,eY=y+ny*4,fX=x-nx*4,fY=y-ny*4;
-        if(!inside(aX,aY,w,h)||!inside(bX,bY,w,h)||!inside(cX,cY,w,h)
-            ||!inside(dX,dY,w,h)||!inside(eX,eY,w,h)||!inside(fX,fY,w,h))return -1f;
-        int a=g[aY*w+aX],b=g[bY*w+bX],c=g[cY*w+cX],d=g[dY*w+dX],e=g[eY*w+eX],f=g[fY*w+fX];
-        int min=Math.min(Math.min(Math.min(a,b),Math.min(c,d)),Math.min(e,f));
-        int max=Math.max(Math.max(Math.max(a,b),Math.max(c,d)),Math.max(e,f));
-        return (a+b+c+d+e+f-min-max)*.25f;
+        int ax=x+nx*2,ay=y+ny*2,bx=x-nx*2,by=y-ny*2;
+        int cx=x+nx*3,cy=y+ny*3,dx=x-nx*3,dy=y-ny*3;
+        int ex=x+nx*4,ey=y+ny*4,fx=x-nx*4,fy=y-ny*4;
+        if(!inside(ax,ay,w,h)||!inside(bx,by,w,h)||!inside(cx,cy,w,h)
+            ||!inside(dx,dy,w,h)||!inside(ex,ey,w,h)||!inside(fx,fy,w,h))return -1f;
+        int a=g[ay*w+ax],b=g[by*w+bx],c=g[cy*w+cx],d=g[dy*w+dx],e=g[ey*w+ex],f=g[fy*w+fx],t;
+        if(a>b){t=a;a=b;b=t;} if(c>d){t=c;c=d;d=t;} if(e>f){t=e;e=f;f=t;}
+        if(a>c){t=a;a=c;c=t;} if(b>d){t=b;b=d;d=t;} if(e>b){t=e;e=b;b=t;}
+        if(d>e){t=d;d=e;e=t;} if(b>c){t=b;b=c;c=t;} if(d>f){t=d;d=f;f=t;}
+        if(c>e){t=c;c=e;e=t;} if(b>c){t=b;b=c;c=t;} if(d>e){t=d;d=e;e=t;}
+        if(c>d){t=c;c=d;d=t;}
+        return (c+d)*.5f;
     }
     private static float aligned(float a,float b,float c,float d){
         float min=Math.min(Math.min(Math.abs(a),Math.abs(b)),Math.min(Math.abs(c),Math.abs(d)));
