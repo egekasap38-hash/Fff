@@ -22,8 +22,8 @@ final class IconDetector {
         float[] quickScores=new float[MAX_CANDIDATES];
         int count=0;
         // Coarse scan: every second pixel. The 3px-radius probe is cheap and filters noise.
-        for(int y=6;y<h-6;y+=2){
-            for(int x=6;x<w-6;x+=2){
+        for(int y=6;y<h-6;y++){
+            for(int x=6;x<w-6;x++){
                 float q=quickX(g,w,h,x,y);
                 boolean edge=isEdge(x,y,w,h);
                 if(q<(edge?7.0f:13.0f))continue;
@@ -70,10 +70,11 @@ final class IconDetector {
     }
 
     private static float quickX(int[] g,int w,int h,int x,int y){
-        float a=arm(g,w,h,x,y,3,1,1);
-        float b=arm(g,w,h,x,y,3,-1,-1);
-        float c=arm(g,w,h,x,y,3,1,-1);
-        float d=arm(g,w,h,x,y,3,-1,1);
+        // One short-radius probe catches 1px strokes without a multi-scale full-screen loop.
+        float a=arm(g,w,h,x,y,2,1,1);
+        float b=arm(g,w,h,x,y,2,-1,-1);
+        float c=arm(g,w,h,x,y,2,1,-1);
+        float d=arm(g,w,h,x,y,2,-1,1);
         return aligned(a,b,c,d);
     }
     private static float scoreX(int[] g,int w,int h,int x,int y,int r){
