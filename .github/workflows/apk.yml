@@ -61,8 +61,21 @@ jobs:
           java -cp /tmp/adai-rules com.blackman.adai.RuleRegression
           java -cp /tmp/adai-rules com.blackman.adai.IconDetectorRegression
       - name: Build APK
-        run: gradle --no-daemon --stacktrace assembleDebug
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace --info assembleDebug 2>&1 | tee /tmp/blackman-gradle-build.log
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlackMan-AdAI-build-diagnostics
+          path: |
+            /tmp/blackman-gradle-build.log
+            ~/.gradle/daemon/8.9/daemon-*.out.log
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
+        if: success()
         with:
           name: BlackMan-AdAI-v0.9-embedded-adb
           path: app/build/outputs/apk/debug/app-debug.apk

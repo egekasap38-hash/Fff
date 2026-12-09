@@ -33,6 +33,7 @@ import java.security.spec.PKCS8EncodedKeySpec
 import java.security.spec.RSAKeyGenParameterSpec
 import java.security.spec.RSAPublicKeySpec
 import java.util.*
+import org.conscrypt.Conscrypt
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.spec.GCMParameterSpec
@@ -256,7 +257,7 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
 
     @delegate:RequiresApi(Build.VERSION_CODES.R)
     val sslContext: SSLContext by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        val sslContext = SSLContext.getInstance("TLSv1.3")
+        val sslContext = SSLContext.getInstance("TLSv1.3", Conscrypt.newProvider())
         sslContext.init(arrayOf(keyManager), arrayOf(trustManager), SecureRandom())
         sslContext
     }
