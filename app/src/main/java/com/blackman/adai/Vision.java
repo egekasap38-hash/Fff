@@ -20,8 +20,8 @@ final class Vision {
         Bitmap b=Bitmap.createScaledBitmap(original,w,h,true);
         int[] g=new int[w*h];b.getPixels(g,0,w,0,0,w,h);if(b!=original)b.recycle();
         for(int i=0;i<g.length;i++){int c=g[i];g[i]=((c>>16&255)*77+(c>>8&255)*150+(c&255)*29)>>8;}
-        Hit hit=findFaintTopRight(g,w,h);
-        if(hit==null)hit=findGray(g,w,h);
+        Hit hit=findGray(g,w,h);
+        if(hit==null)hit=findFaintTopRight(g,w,h);
         return hit==null?null:new Hit(Math.round(hit.x/scale),Math.round(hit.y/scale),hit.score);
     }
     /**
@@ -109,23 +109,46 @@ final class Vision {
         }
         return false;
     }
-    static int countdownValue(String raw){
-        if(raw==null)return -1;
-        Pattern action=Pattern.compile("(?i)(?:skip|close|atla|kapat|reklam|remaining|kalan|跳过|关闭)[^0-9]{0,24}([0-9]{1,2})\\s*(?:s|sec|secs|seconds?|sn|saniye|秒)?");
-        Pattern simple=Pattern.compile("(?i)^([0-9]{1,2})\\s*(?:s|sec|secs|seconds?|sn|saniye|秒)\\b.*$");
-        Pattern clock=Pattern.compile("^([0-9]{1,2}):([0-5][0-9])$");
-        Pattern clockAction=Pattern.compile("(?i)(?:skip|close|atla|kapat|reklam|remaining|kalan)[^0-9]{0,24}([0-9]{1,2}):([0-5][0-9])");
-        for(String line:raw.split("\\n")){
-            String s=plain(line).trim();Matcher m=clockAction.matcher(s);
-            if(m.find()){int n=parse(m.group(1))*60+parse(m.group(2));if(n>=0&&n<=60)return n;}
-            m=clock.matcher(s);if(m.matches()){int n=parse(m.group(1))*60+parse(m.group(2));if(n>=0&&n<=60)return n;}
-            m=action.matcher(s);
-            if(m.find()){int n=parse(m.group(1));if(n>=0)return n;}
-            m=simple.matcher(s);if(m.matches()){int n=parse(m.group(1));if(n>=0)return n;}
+    static int countdownValue(String raw){return Rules.countdownSeconds(raw);}
+    // OCR bounds are in original screenshot coordinates. Never infer a tap from the full paragraph.
+    static Hit textAction(Text text,int w,int h,boolean skipOnly,boolean confirm,boolean keepReward){
+        if(text==null)return null;
+        Hit best=null;
+        for(Text.TextBlock block:text.getTextBlocks())for(Text.Line line:block.getLines()){
+            java.util.List<Text.Element> words=line.getElements();
+            for(int i=0;i<words.size();i++){
+                String value="";Rect bounds=null;
+                for(int n=i;n<Math.min(words.size(),i+4);n++){
+                    Text.Element e=words.get(n);Rect b=e.getBoundingBox();if(b==null)break;
+                    if(bounds!=null&&b.left-bounds.right>Math.max(12,b.height()*1.5f))break;
+                    value+=(n==i?"":" ")+e.getText();
+                    if(bounds==null)bounds=new Rect(b);else bounds.union(b);
+                    if(bounds.width()>w*.50f||bounds.height()>h*.15f)break;
+                    String normalized=Rules.norm(value);
+                    boolean match=confirm?(keepReward?Rules.stayLabel(value):Rules.closeConfirmationButton(value))
+                        :(skipOnly?Rules.skipLabel(value):Rules.closeLabel(value)&&!Rules.skipLabel(value));
+                    if(!match||(!keepReward&&Rules.dangerousLabel(value)))continue;
+                    int x=bounds.centerX(),y=bounds.centerY();
+                    boolean edge=y<h*.27f||y>h*.70f||x<w*.16f||x>w*.84f;
+                    if(confirm){if(x<w*.18f||x>w*.82f||y<h*.25f||y>h*.80f)continue;}
+                    else if(!edge&&!Rules.explicitAdAction(value))continue;
+                    float score=1000+(n-i)*30+(Rules.explicitAdAction(value)?100:0);
+                    if(best==null||score>best.score)best=new Hit(x,y,score);
+                }
+            }
         }
-        return -1;
+        return best;
     }
-    private static int parse(String s){try{int n=Integer.parseInt(s);return n>=0&&n<=60?n:-1;}catch(Exception e){return -1;}}
+    static boolean touchesCTA(Text text,Hit hit){
+        if(text==null||hit==null)return false;
+        for(Text.TextBlock block:text.getTextBlocks())for(Text.Line line:block.getLines()){
+            if(!Rules.dangerousLabel(line.getText()))continue;
+            Rect b=line.getBoundingBox();if(b==null)continue;
+            Rect expanded=new Rect(b);expanded.inset(-Math.max(10,b.height()/2),-Math.max(6,b.height()/3));
+            if(expanded.contains(hit.x,hit.y))return true;
+        }
+        return false;
+    }
     static boolean closeConfirmation(String raw){
         return Rules.closeConfirmationPrompt(raw);
     }
@@ -150,7 +173,7 @@ final class Vision {
         return null;
     }
     static boolean adContext(String raw,Bitmap image){
-        return adContext(raw)||installLandingLayout(image);
+        return adContext(raw)||(hasInstallText(raw)&&installLandingLayout(image));
     }
     /**
      * Fallback for ad landing screens whose accessibility tree and OCR are
@@ -202,7 +225,10 @@ final class Vision {
                 appTitle=true;break;
             }
         }
-        return install&&(store||product||appTitle);
+        return install&&(store||product);
+    }
+    static boolean hasInstallText(String raw){
+        return Pattern.compile("\\b(yukle(?:yin)?|install|download|indir(?:in)?|get app|get it on)\\b").matcher(plain(raw)).find();
     }
     static boolean timer(String raw){return countdownValue(raw)>0;}
 }

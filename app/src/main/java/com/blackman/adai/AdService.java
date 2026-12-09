@@ -25,6 +25,9 @@ public class AdService extends AccessibilityService {
     private long lastShot,visualSeen,visualClick,visionErrorAt,lastCountdownAt;
     private int vx=-1,vy=-1,visualMatches,visualAttempts,lastCountdown=-1;
     private boolean countdownConfirmed;
+    private long lastDiagnostic, lastAdFrame, rewardWaitUntil, actionGeneration;
+    private int noEvidenceFrames;
+    private void diagnostic(String msg){long now=SystemClock.elapsedRealtime();if(now-lastDiagnostic>2500){lastDiagnostic=now;Store.log(this,msg);}}
 
     private void clearVision(){
         vx=vy=-1;visualMatches=visualAttempts=0;visualSeen=visualClick=0;
@@ -53,10 +56,11 @@ public class AdService extends AccessibilityService {
             inspect(root,q,0,pkg);
             finishScan(q);
             if(q.password)return -1;
-            return (q.marker?1:0)|(q.countdown?2:0)|(q.closeConfirmation?4:0);
+            return (q.marker?1:0)|(q.countdown?2:0)|(q.closeConfirmation?4:0)|(q.rewardWarning?8:0);
         }finally{
             if(q.close!=null)q.close.recycle();
             if(q.confirmClose!=null)q.confirmClose.recycle();
+            if(q.stay!=null)q.stay.recycle();
             root.recycle();
         }
     }
@@ -65,6 +69,7 @@ public class AdService extends AccessibilityService {
         long now=SystemClock.elapsedRealtime();
         if(stopped||visionBusy||now-lastShot<1200||!Store.prefs(this).getBoolean("vision",true))return;
         if(!pkg.equals(visualTarget)){clearVision();visualTarget=pkg;}
+        final long generation=actionGeneration;
         visionBusy=true;lastShot=now;
         try{
             takeScreenshot(Display.DEFAULT_DISPLAY,visionWorker,new TakeScreenshotCallback(){
@@ -82,14 +87,14 @@ public class AdService extends AccessibilityService {
                         return;
                     }
                     final Bitmap image=copy;
-                    h.post(()->processScreenshot(pkg,window,now,image));
+                    h.post(()->processScreenshot(pkg,window,now,generation,image));
                 }
             });
         }catch(RuntimeException e){visionBusy=false;visualError("Screenshot unavailable: "+e.getClass().getSimpleName());}
     }
-    private void processScreenshot(String pkg,int window,long capturedAt,Bitmap image){
+    private void processScreenshot(String pkg,int window,long capturedAt,long generation,Bitmap image){
         if(image==null){visionBusy=false;return;}
-        if(!currentSafe(pkg,window)){image.recycle();visionBusy=false;clearVision();return;}
+        if(generation!=actionGeneration||!currentSafe(pkg,window)){image.recycle();visionBusy=false;return;}
         try{
             if(recognizer==null)recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
             recognizer.process(InputImage.fromBitmap(image,0)).addOnCompleteListener(task->{
@@ -101,33 +106,54 @@ public class AdService extends AccessibilityService {
                     if(liveState<0||SystemClock.elapsedRealtime()-capturedAt>5000){
                         image.recycle();visionBusy=false;clearVision();return;
                     }
+                    if(generation!=actionGeneration){image.recycle();visionBusy=false;return;}
                     final boolean closeDialog=Vision.closeConfirmation(raw)||((liveState&4)!=0);
-                    boolean evidence=closeDialog||((liveState&1)!=0)||Vision.adContext(raw,image)||observeCountdown(raw);
-                    if(!closeDialog&&(timer>0||(liveState&2)!=0)){image.recycle();visionBusy=false;return;}
-                    if(!evidence){image.recycle();visionBusy=false;return;}
-                    if(closeDialog)visualError("Close-confirmation obstacle detected; looking only for its explicit close choice");
+                    final boolean keepReward=closeDialog&&(Rules.rewardWarning(raw)||((liveState&8)!=0));
+                    final boolean observed=observeCountdown(raw);
+                    boolean evidence=((liveState&1)!=0)||Vision.adContext(raw,image);
+                    final Vision.Hit textSkip=Vision.textAction(recognized,image.getWidth(),image.getHeight(),true,false,false);
+                    final Vision.Hit textClose=Vision.textAction(recognized,image.getWidth(),image.getHeight(),false,false,false);
+                    boolean explicit=false;
+                    if(recognized!=null)for(Text.TextBlock block:recognized.getTextBlocks())for(Text.Line line:block.getLines())
+                        explicit|=Rules.explicitAdAction(line.getText());
+                    final boolean active=closeDialog||evidence||explicit||(observed&&SystemClock.elapsedRealtime()-lastCountdownAt<5000&&!session.isEmpty());
+                    if(active){lastAdFrame=SystemClock.elapsedRealtime();noEvidenceFrames=0;}
+                    else noEvidenceFrames++;
+                    if(!closeDialog&&(timer>0||(liveState&2)!=0)){
+                        diagnostic("WAIT_TIMER: seconds="+timer+" node="+((liveState&2)!=0));
+                        image.recycle();visionBusy=false;return;
+                    }
+                    if(!active){
+                        diagnostic("NO_AD_EVIDENCE: OCR="+(recognized!=null)+" lines="+(recognized==null?0:recognized.getTextBlocks().size()));
+                        image.recycle();visionBusy=false;return;
+                    }
+                    if(!closeDialog&&SystemClock.elapsedRealtime()<rewardWaitUntil){
+                        image.recycle();visionBusy=false;return;
+                    }
                     final Text ocrResult=recognized;
                     visionWorker.execute(()->{
                         Vision.Hit hit=null;boolean skipCandidate=false;
                         try{
                             if(closeDialog){
-                                hit=Vision.closeConfirmationButton(ocrResult);
+                                hit=Vision.textAction(ocrResult,image.getWidth(),image.getHeight(),false,true,keepReward);
                             }else{
-                                boolean installLanding=Vision.installLandingLayout(image);
-                                if(!installLanding&&Store.prefs(this).getBoolean("yolo",true)&&yolo!=null){
+                                hit=textSkip;skipCandidate=hit!=null;
+                                if(hit==null)hit=textClose;
+                                if(hit==null&&!Vision.installLandingLayout(image)&&Store.prefs(this).getBoolean("yolo",true)&&yolo!=null){
                                     hit=yolo.findSkipButton(image);
-                                    skipCandidate=hit!=null;
                                 }
                                 if(hit==null)hit=Vision.find(image);
+                                if(Vision.touchesCTA(ocrResult,hit))hit=null;
                             }
                         }catch(Throwable t){visualError("Vision detector error: "+t.getClass().getSimpleName());}
-                        final Vision.Hit found=hit;
-                        final boolean foundSkip=skipCandidate;
+                        final Vision.Hit found=hit;final boolean foundSkip=skipCandidate;
                         h.post(()->{
                             try{
-                                if(found!=null&&currentSafe(pkg,window))handleVision(pkg,found,closeDialog,foundSkip);
-                                else if(closeDialog&&found==null)visualError("Close-confirmation detected, but the explicit Close it button is not readable; waiting safely");
-                                else if(!currentSafe(pkg,window))clearVision();
+                                int current=currentAdState(pkg,window);
+                                if(generation!=actionGeneration||current<0||SystemClock.elapsedRealtime()-capturedAt>5000)return;
+                                if(!closeDialog&&((current&2)!=0||(current&4)!=0))return;
+                                if(found!=null)handleVision(pkg,found,closeDialog,foundSkip,keepReward);
+                                else diagnostic(closeDialog?"DIALOG_NO_ACTION":"AD_NO_SAFE_BUTTON");
                             }finally{image.recycle();visionBusy=false;}
                         });
                     });
@@ -139,7 +165,7 @@ public class AdService extends AccessibilityService {
             image.recycle();visionBusy=false;visualError("OCR unavailable: "+e.getClass().getSimpleName());
         }
     }
-    private void handleVision(String pkg,Vision.Hit hit,boolean closeConfirmation,boolean skipCandidate){
+    private void handleVision(String pkg,Vision.Hit hit,boolean closeConfirmation,boolean skipCandidate,boolean keepReward){
         long now=SystemClock.elapsedRealtime();
         if(!pkg.equals(visualTarget)){clearVision();visualTarget=pkg;}
         if(Math.abs(hit.x-vx)<=16&&Math.abs(hit.y-vy)<=16&&now-visualSeen<5500)visualMatches++;
@@ -151,18 +177,19 @@ public class AdService extends AccessibilityService {
         lastAd=now;
         if(visualMatches<2||now-lastAction<1600||visualAttempts>=2||(visualClick>0&&now-visualClick<5000))return;
         SharedPreferences prefs=Store.prefs(this);
-        if(!closeConfirmation&&!skipCandidate&&prefs.getBoolean("backFirst",true)&&!backTried){
+        if(!closeConfirmation&&!skipCandidate&&hit.score<1000&&visualAttempts>0&&prefs.getBoolean("backFirst",true)&&!backTried){
             backTried=true;backAt=now;attempts++;lastAction=now;pending=true;
             performGlobalAction(GLOBAL_ACTION_BACK);
             Store.log(this,"BACK first: visual ad evidence confirmed; waiting before X fallback");
             return;
         }
         if(!closeConfirmation&&!skipCandidate&&backTried&&now-backAt<900)return;
-        visualAttempts++;attempts++;visualClick=lastAction=now;pending=true;closedCandidate=true;nodeGestureTried=true;
+        visualAttempts++;attempts++;visualClick=lastAction=now;pending=true;closedCandidate=true;nodeGestureTried=true;actionGeneration++;noEvidenceFrames=0;
+        if(keepReward){rewardWaitUntil=now+8000;pending=false;Store.log(this,"REWARD_WARNING: continuing until ad is ready");}
         Path path=new Path();path.moveTo(hit.x,hit.y);
         boolean accepted=dispatchGesture(new GestureDescription.Builder()
             .addStroke(new GestureDescription.StrokeDescription(path,0,65)).build(),null,null);
-        Store.log(this,(skipCandidate?"Visual SKIP tap ":"Visual close tap ")+hit.x+","+hit.y+" score="+Math.round(hit.score)+" accepted="+accepted);
+        Store.log(this,(keepReward?"Reward continue tap ":skipCandidate?"Visual SKIP tap ":"Visual close tap ")+hit.x+","+hit.y+" score="+Math.round(hit.score)+" accepted="+accepted);
     }
 
     private final Runnable tick=new Runnable(){
@@ -202,12 +229,12 @@ public class AdService extends AccessibilityService {
         session=lastCandidate=redirectPackage="";
         began=lastAd=lastAction=redirectAt=backAt=lastWindowChangeAt=0;
         stable=attempts=redirectTries=0;backTried=pending=closedCandidate=nodeGestureTried=false;
-        clearVision();
+        clearVision();actionGeneration++;noEvidenceFrames=0;lastAdFrame=0;rewardWaitUntil=0;
     }
 
     private static final class Scan {
-        boolean marker,countdown,password,customCoordinate,closeConfirmation,skipCandidate;
-        AccessibilityNodeInfo close,confirmClose;
+        boolean marker,countdown,password,customCoordinate,closeConfirmation,skipCandidate,rewardWarning;
+        AccessibilityNodeInfo close,confirmClose,stay;
         int score,confirmScore,visited,customX=-1,customY=-1;
         String key="";
         java.util.List<RuleStore.Rule> rules=java.util.Collections.emptyList();
@@ -215,11 +242,12 @@ public class AdService extends AccessibilityService {
     private void finishScan(Scan s){
         if(!s.closeConfirmation)return;
         s.marker=true;s.skipCandidate=false;
-        if(s.confirmClose!=null){
+        AccessibilityNodeInfo choice=s.rewardWarning?s.stay:s.confirmClose;
+        if(choice!=null){
             if(s.close!=null)s.close.recycle();
-            s.close=AccessibilityNodeInfo.obtain(s.confirmClose);
-            Rect b=new Rect();s.confirmClose.getBoundsInScreen(b);
-            s.key="close-confirmation:"+b.flattenToString();
+            s.close=AccessibilityNodeInfo.obtain(choice);
+            Rect b=new Rect();choice.getBoundsInScreen(b);
+            s.key=(s.rewardWarning?"reward-continue:":"close-confirmation:")+b.flattenToString();
             s.score=1200;
         }else{
             if(s.close!=null)s.close.recycle();
@@ -236,7 +264,15 @@ public class AdService extends AccessibilityService {
             boolean custom=RuleStore.matches(s.rules,id,t,d);
             boolean closePrompt=Rules.closeConfirmationPrompt(t)||Rules.closeConfirmationPrompt(d);
             if(closePrompt){s.closeConfirmation=true;s.marker=true;}
-            s.marker|=Rules.adMarker(t)||Rules.adMarker(d)||Rules.adId(id)||sdk||custom;
+            if(Rules.rewardWarning(t)||Rules.rewardWarning(d)){s.rewardWarning=true;s.closeConfirmation=true;}
+            if(n.isEnabled()&&(Rules.stayLabel(t)||Rules.stayLabel(d))){
+                Rect sb=new Rect();n.getBoundsInScreen(sb);
+                int w=getResources().getDisplayMetrics().widthPixels, hh=getResources().getDisplayMetrics().heightPixels;
+                if(sb.width()>0&&sb.height()>0&&sb.width()<w*.50f&&sb.height()<hh*.18f&&sb.centerY()>hh*.25f&&sb.centerY()<hh*.80f){
+                    if(s.stay==null||n.isClickable()){if(s.stay!=null)s.stay.recycle();s.stay=AccessibilityNodeInfo.obtain(n);}
+                }
+            }
+            s.marker|=Rules.adMarker(t)||Rules.adMarker(d)||Rules.adId(id)||sdk||custom||Rules.explicitAdAction(t)||Rules.explicitAdAction(d);
             s.countdown|=Rules.countdown(t)||Rules.countdown(d);
             boolean confirmChoice=Rules.closeConfirmationButton(t)||Rules.closeConfirmationButton(d);
             if(n.isEnabled()&&confirmChoice&&!Rules.stayLabel(t)&&!Rules.stayLabel(d)){
@@ -252,7 +288,7 @@ public class AdService extends AccessibilityService {
                 }
             }
             boolean skip=Rules.skipLabel(t)||Rules.skipLabel(d);
-            boolean label=Rules.closeLabel(t)||Rules.closeLabel(d)||Rules.closeId(id);
+            boolean label=skip||Rules.closeLabel(t)||Rules.closeLabel(d)||Rules.closeId(id);
             if(n.isEnabled()&&(label||custom)&&!Rules.dangerousLabel(t)&&!Rules.dangerousLabel(d)){
                 Rect b=new Rect();n.getBoundsInScreen(b);
                 int w=getResources().getDisplayMetrics().widthPixels,hh=getResources().getDisplayMetrics().heightPixels;
@@ -307,16 +343,17 @@ public class AdService extends AccessibilityService {
             inspect(root,s,0,pkg);
             finishScan(s);
             if(s.password){reset();return;}
+            if(!s.closeConfirmation&&now<rewardWaitUntil)return;
             if(s.countdown&&!s.closeConfirmation){
-                if(s.marker)lastAd=now;
+                if(s.marker){lastAd=now;lastAdFrame=now;noEvidenceFrames=0;}
                 stable=0;lastCandidate="";
-                return;
+                diagnostic("WAIT_NODE_COUNTDOWN");requestVision(pkg,root.getWindowId());return;
             }
             if(s.marker){
                 if(session.isEmpty()){
                     session=pkg;began=now;Store.increment(this,"seen");Store.log(this,"Ad marker / app-specific rule found: "+pkg);
                 }
-                lastAd=now;
+                lastAd=now;lastAdFrame=now;noEvidenceFrames=0;
                 if(s.close==null&&!s.closeConfirmation){
                     float[] coord=RuleStore.coordinate(s.rules);
                     if(coord!=null){
@@ -328,7 +365,7 @@ public class AdService extends AccessibilityService {
                 if(s.close==null&&!s.customCoordinate){
                     stable=0;lastCandidate="";requestVision(pkg,root.getWindowId());return;
                 }
-                if(s.key.equals(lastCandidate))stable++;else{lastCandidate=s.key;stable=1;closedCandidate=false;nodeGestureTried=false;}
+                if(s.key.equals(lastCandidate))stable++;else{lastCandidate=s.key;stable=1;closedCandidate=false;nodeGestureTried=false;attempts=0;backTried=false;}
                 if(attempts>=5){requestVision(pkg,root.getWindowId());return;}
                 if(closedCandidate){
                     if(!nodeGestureTried&&!s.customCoordinate&&s.close!=null&&now-lastAction>=1600){
@@ -336,20 +373,21 @@ public class AdService extends AccessibilityService {
                         Path retryPath=new Path();retryPath.moveTo(retryBounds.exactCenterX(),retryBounds.exactCenterY());
                         boolean retryAccepted=dispatchGesture(new GestureDescription.Builder()
                             .addStroke(new GestureDescription.StrokeDescription(retryPath,0,65)).build(),null,null);
-                        nodeGestureTried=true;attempts++;lastAction=now;pending=true;
+                        nodeGestureTried=true;attempts++;lastAction=now;pending=true;actionGeneration++;noEvidenceFrames=0;
                         Store.log(this,"Node click had no verified effect; gesture retry accepted="+retryAccepted);
                     }
                     requestVision(pkg,root.getWindowId());return;
                 }
                 if(!Rules.eligible(true,false,true,stable,now-began)||now-lastAction<1600)return;
-                if(!s.closeConfirmation&&!s.skipCandidate&&p.getBoolean("backFirst",true)&&!backTried){
+                if(!s.closeConfirmation&&!s.skipCandidate&&s.customCoordinate&&p.getBoolean("backFirst",true)&&!backTried){
                     backTried=true;backAt=now;attempts++;lastAction=now;pending=true;
                     performGlobalAction(GLOBAL_ACTION_BACK);Store.log(this,"BACK first: ad evidence confirmed; waiting before close-button fallback");
                     return;
                 }
                 if(!s.closeConfirmation&&!s.skipCandidate&&backTried&&now-backAt<900)return;
                 if(closedCandidate)return;
-                closedCandidate=true;attempts++;lastAction=now;pending=true;
+                closedCandidate=true;attempts++;lastAction=now;pending=true;actionGeneration++;noEvidenceFrames=0;
+                if(s.rewardWarning){rewardWaitUntil=now+8000;pending=false;}
                 if(s.customCoordinate){
                     Path path=new Path();path.moveTo(s.customX,s.customY);
                     boolean accepted=dispatchGesture(new GestureDescription.Builder()
@@ -358,7 +396,7 @@ public class AdService extends AccessibilityService {
                     Store.log(this,"Custom coordinate tap "+s.customX+","+s.customY+" accepted="+accepted);
                     return;
                 }
-                if(s.closeConfirmation)Store.log(this,"Close-confirmation dialog: selecting explicit Close it option, never Continue");
+                if(s.closeConfirmation)Store.log(this,s.rewardWarning?"REWARD_WARNING: continue viewing":"Close-confirmation: explicit close");
                 AccessibilityNodeInfo click=AccessibilityNodeInfo.obtain(s.close);boolean ok=false;
                 try{
                     for(int i=0;i<3&&click!=null;i++){
@@ -373,20 +411,21 @@ public class AdService extends AccessibilityService {
                 nodeGestureTried=true;
                 Store.log(this,"Close gesture accepted="+accepted);
             }else{
-                if(!session.isEmpty()&&pending&&now-lastAction>1000){
-                    Store.increment(this,"closed");Store.log(this,"Ad dismissed: marker disappeared after BACK/tap");reset();return;
+                if(!session.isEmpty()&&pending&&now-lastAction>5500&&now-lastAdFrame>5000&&noEvidenceFrames>=2&&!visionBusy){
+                    Store.increment(this,"closed");Store.log(this,"Estimated close: two non-ad OCR frames after action");reset();return;
                 }
                 boolean splashWindow=now-targetEnteredAt<12000;
                 boolean recentWindow=now-lastWindowChangeAt<3500;
                 boolean smallTree=s.visited<90&&now-lastShot>3500;
                 // Probe unknown/WebView screens periodically: ad creatives often expose no accessibility nodes.
-                boolean unknownScreenProbe=now-lastShot>2600;
+                boolean unknownScreenProbe=now-lastShot>(session.isEmpty()?2200:1200);
                 if(splashWindow||recentWindow||smallTree||unknownScreenProbe)requestVision(pkg,root.getWindowId());
-                if(!session.isEmpty()&&now-lastAd>7000&&!visionBusy)reset();
+                if(!session.isEmpty()&&now-lastAd>18000&&!visionBusy&&noEvidenceFrames>=2)reset();
             }
         }finally{
             if(s.close!=null)s.close.recycle();
             if(s.confirmClose!=null)s.confirmClose.recycle();
+            if(s.stay!=null)s.stay.recycle();
             root.recycle();
         }
     }

@@ -8,9 +8,34 @@ final class Rules {
         return s==null?"":s.toString().trim().toLowerCase(Locale.ROOT).replace('ı','i')
             .replace('ş','s').replace('ğ','g').replace('ü','u').replace('ö','o').replace('ç','c');
     }
-    private static final Pattern COUNT=Pattern.compile(
-        "(?i)(?:skip|close|atla|kapat|reklam|remaining|kalan|跳过|关闭)[^0-9]{0,24}[0-9]{1,2}\\s*(?:s|sec|seconds?|sn|saniye|秒)?|^[0-9]{1,2}\\s*(?:s|sec|seconds?|sn|saniye|秒)\\b.*$|^0?[0-9]:[0-5][0-9]$");
-    static boolean countdown(String s){return COUNT.matcher(norm(s)).find()&&!norm(s).equals("00:00");}
+    private static final Pattern SECONDS=Pattern.compile("(?i)^(?:(?:skip(?: ad| video)?|close(?: ad)?|atla|kapat|reklami gec|kalan|remaining|reward in|odul icin)\\s*(?:in|after|:)?\\s*)?([0-9]{1,3})\\s*(?:s|sec|secs|seconds?|sn|saniye|秒)\\b(?:\\s*(?:remaining|left|kalan|sonra))?\\s*$");
+    private static final Pattern ACTION_NUMBER=Pattern.compile("(?i)^(?:skip(?: ad| video)?|close(?: ad)?|atla|kapat|reklami gec|kalan|remaining)\\s*(?:in|after|:)?\\s*([0-9]{1,2})\\s*$");
+    private static final Pattern CLOCK=Pattern.compile("^(?:(?:skip(?: ad)?|close(?: ad)?|remaining|kalan)\\s*(?:in|:)?\\s*)?([0-9]{1,2}):([0-5][0-9])$");
+    static int countdownSeconds(String raw){
+        if(raw==null)return -1;
+        int max=-1;
+        for(String line:raw.split("\\n")){
+            String s=norm(line).replaceAll("\\s+"," ");
+            java.util.regex.Matcher m=CLOCK.matcher(s);
+            if(m.matches()){max=Math.max(max,Integer.parseInt(m.group(1))*60+Integer.parseInt(m.group(2)));continue;}
+            m=SECONDS.matcher(s);if(!m.matches())m=ACTION_NUMBER.matcher(s);
+            if(m.matches())max=Math.max(max,Integer.parseInt(m.group(1)));
+        }
+        return max;
+    }
+    static boolean countdown(String s){return countdownSeconds(s)>0;}
+    static boolean rewardWarning(String raw){
+        String s=dialogNorm(raw);
+        return s.contains("you will not be rewarded")||s.contains("you wont be rewarded")
+            ||s.contains("no reward after closing")||s.contains("lose your reward")
+            ||s.contains("reward will be lost")||s.contains("odul kazanamayacaksiniz")
+            ||s.contains("odul alamayacaksiniz")||s.contains("odulunu kaybed");
+    }
+    static boolean explicitAdAction(String raw){
+        String s=dialogNorm(raw);
+        return s.equals("skip ad")||s.equals("skip video")||s.equals("close ad")||s.equals("dismiss ad")
+            ||s.equals("reklami gec")||s.equals("reklami kapat")||s.equals("reklami atla");
+    }
     static boolean adMarker(String raw){
         String s=norm(raw);
         return s.equals("advertisement")||s.equals("reklam")||s.equals("ad")||s.equals("sponsored")
@@ -30,7 +55,7 @@ final class Rules {
         String s=norm(raw);
         return s.equals("close ad")||s.equals("dismiss ad")||s.equals("skip ad")||s.equals("skip video")
             ||s.equals("reklami kapat")||s.equals("reklami gec")||s.equals("atla")||s.equals("skip")
-            ||s.equals("close")||s.equals("dismiss")||s.equals("kapat")||s.equals("done")||s.equals("bitti")
+            ||s.equals("close")||s.equals("close it")||s.equals("skip now")||s.equals("dismiss")||s.equals("kapat")||s.equals("done")||s.equals("bitti")
             ||s.equals("x")||s.equals("×")||s.equals("✕")||s.equals("✖")
             ||s.equals("跳过")||s.equals("关闭")||s.equals("跳过广告")||s.equals("关闭广告");
     }
