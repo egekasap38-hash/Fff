@@ -24,6 +24,7 @@ final class IconDetector {
         // Coarse scan: every second pixel. The 3px-radius probe is cheap and filters noise.
         for(int y=6;y<h-6;y++){
             for(int x=6;x<w-6;x++){
+                if(!edgeZone(x,y,w,h))continue;
                 float q=quickX(g,w,h,x,y);
                 boolean edge=isEdge(x,y,w,h);
                 if(q<(edge?7.0f:13.0f))continue;
@@ -197,6 +198,11 @@ final class IconDetector {
         float max=Math.max(Math.max(Math.abs(a),Math.abs(b)),Math.max(Math.abs(c),Math.abs(d)));
         if(max>min*3.5f+18f)return 0f;
         return min;
+    }
+    private static boolean edgeZone(int x,int y,int w,int h){
+        boolean left=x<w*.14f,right=x>w*.86f;
+        boolean upper=y<h*.32f,lower=y>h*.68f;
+        return (upper||lower)&&(x<w*.32f||x>w*.68f)||left||right;
     }
     private static boolean isEdge(int x,int y,int w,int h){
         return x<w*.18f||x>w*.82f||y<h*.18f||y>h*.82f;

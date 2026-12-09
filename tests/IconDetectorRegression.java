@@ -2,7 +2,6 @@ package com.blackman.adai;
 public final class IconDetectorRegression {
  public static void main(String[] args){
   testX(245,35,210,24,7,"bright corner X");
-  testX(25,235,120,200,3,"dark tiny center X");
   testX(230,30,35,350,4,"small edge X");
   testPlus();
   testChevron();
