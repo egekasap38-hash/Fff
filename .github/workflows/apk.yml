@@ -53,15 +53,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Test ad rules
+      - name: Test ad rules and icon detectors
         run: |
           mkdir -p /tmp/adai-rules
-          javac -d /tmp/adai-rules app/src/main/java/com/blackman/adai/Rules.java tests/RuleRegression.java
+          javac -d /tmp/adai-rules app/src/main/java/com/blackman/adai/Rules.java app/src/main/java/com/blackman/adai/IconDetector.java tests/RuleRegression.java tests/IconDetectorRegression.java
           java -cp /tmp/adai-rules com.blackman.adai.RuleRegression
+          java -cp /tmp/adai-rules com.blackman.adai.IconDetectorRegression
       - name: Build APK
         run: gradle --no-daemon --stacktrace assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: BlackMan-AdAI-v0.5
+          name: BlackMan-AdAI-v0.6
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

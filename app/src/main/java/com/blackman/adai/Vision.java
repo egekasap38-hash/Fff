@@ -126,7 +126,8 @@ final class Vision {
                     if(bounds.width()>w*.50f||bounds.height()>h*.15f)break;
                     String normalized=Rules.norm(value);
                     boolean match=confirm?(keepReward?Rules.stayLabel(value):Rules.closeConfirmationButton(value))
-                        :(skipOnly?Rules.skipLabel(value):Rules.closeLabel(value)&&!Rules.skipLabel(value));
+                        :(skipOnly?(Rules.skipLabel(value)||Rules.skipIconLabel(value))
+                            :(Rules.closeLabel(value)&&!Rules.skipLabel(value)&&!Rules.skipIconLabel(value)));
                     if(!match||(!keepReward&&Rules.dangerousLabel(value)))continue;
                     int x=bounds.centerX(),y=bounds.centerY();
                     boolean edge=y<h*.27f||y>h*.70f||x<w*.16f||x>w*.84f;
@@ -148,6 +149,22 @@ final class Vision {
             if(expanded.contains(hit.x,hit.y))return true;
         }
         return false;
+    }
+    static Hit findCloseIcon(Bitmap original){return findIcon(original,false);}
+    static Hit findSkipIcon(Bitmap original){return findIcon(original,true);}
+    private static Hit findIcon(Bitmap original,boolean skip){
+        int ow=original.getWidth(),oh=original.getHeight();
+        float scale=Math.min(800f/Math.min(ow,oh),1.5f);
+        int w=Math.max(1,Math.round(ow*scale)),h=Math.max(1,Math.round(oh*scale));
+        Bitmap b=Bitmap.createScaledBitmap(original,w,h,true);
+        try{
+            int[] pixels=new int[w*h];b.getPixels(pixels,0,w,0,0,w,h);
+            for(int i=0;i<pixels.length;i++){
+                int c=pixels[i];pixels[i]=((c>>16&255)*77+(c>>8&255)*150+(c&255)*29)>>8;
+            }
+            IconDetector.Hit hit=skip?IconDetector.findSkipChevron(pixels,w,h):IconDetector.findCloseX(pixels,w,h);
+            return hit==null?null:new Hit(Math.round(hit.x/scale),Math.round(hit.y/scale),hit.score);
+        }finally{if(b!=original)b.recycle();}
     }
     static boolean closeConfirmation(String raw){
         return Rules.closeConfirmationPrompt(raw);

@@ -51,17 +51,31 @@ final class YoloSkipDetector {
         try{
             Canvas canvas=new Canvas(letterbox);canvas.drawColor(Color.rgb(114,114,114));canvas.drawBitmap(scaled,padX,padY,null);
             float[] out=YoloNative.nativeInfer(letterbox);if(out==null||out.length<5*ANCHORS)return null;
-            int scoreBase=4*ANCHORS,bestIndex=-1;float best=-1f;
-            for(int i=0;i<ANCHORS;i++){float s=out[scoreBase+i];if(s>best){best=s;bestIndex=i;}}
-            if(best<CONFIDENCE||bestIndex<0)return null;
-            float cx=(out[bestIndex]-padX)/scale,cy=(out[ANCHORS+bestIndex]-padY)/scale;
-            float bw=out[2*ANCHORS+bestIndex]/scale,bh=out[3*ANCHORS+bestIndex]/scale;
-            if(cy>sh*BRAND_TOP&&cx>sw*BRAND_LEFT&&cx<sw*BRAND_RIGHT)return null;
-            if(cx<0||cy<0||cx>=sw||cy>=sh||bw<=0||bh<=0)return null;
-            if(bw>sw*.38f||bh>sh*.24f)return null;
-            boolean edge=cy<sh*.30f||cy>sh*.70f||cx>sw*.78f||cx<sw*.12f;
-            if(!edge)return null;
-            return new Vision.Hit(Math.round(cx),Math.round(cy),best*100f);
+            int scoreBase=4*ANCHORS,bestIndex=-1,validCandidates=0;
+        float best=-1f,bestRaw=0f;
+        for(int i=0;i<ANCHORS;i++){
+            float confidence=out[scoreBase+i];
+            if(confidence>bestRaw)bestRaw=confidence;
+            if(confidence<CONFIDENCE)continue;
+            float cx=(out[i]-padX)/scale,cy=(out[ANCHORS+i]-padY)/scale;
+            float bw=out[2*ANCHORS+i]/scale,bh=out[3*ANCHORS+i]/scale;
+            if(cx<0||cy<0||cx>=sw||cy>=sh||bw<=0||bh<=0)continue;
+            if(bw>sw*.38f||bh>sh*.24f)continue;
+            float aspect=bw/bh;
+            if(aspect<.30f||aspect>8.0f)continue;
+            if(cy>sh*BRAND_TOP&&cx>sw*BRAND_LEFT&&cx<sw*BRAND_RIGHT)continue;
+            boolean edge=cy<sh*.34f||cy>sh*.66f||cx>sw*.76f||cx<sw*.18f;
+            if(!edge)continue;
+            validCandidates++;
+            if(confidence>best){best=confidence;bestIndex=i;}
+        }
+        if(bestIndex<0){
+            if(bestRaw>.20f)Store.log(app,"YOLO candidates rejected: max="+Math.round(bestRaw*100)+"%");
+            return null;
+        }
+        float cx=(out[bestIndex]-padX)/scale,cy=(out[ANCHORS+bestIndex]-padY)/scale;
+        Store.log(app,"YOLO skip candidate: confidence="+Math.round(best*100)+"% valid="+validCandidates);
+        return new Vision.Hit(Math.round(cx),Math.round(cy),best*100f);
         }finally{if(scaled!=source)scaled.recycle();letterbox.recycle();}
     }
     private boolean ensureInit(){

@@ -46,10 +46,18 @@ final class Rules {
     }
     static boolean skipLabel(String raw){
         String s=dialogNorm(raw);
+        if(s.length()>24)return false;
         return s.equals("skip")||s.equals("skip ad")||s.equals("skip video")
-            ||s.equals("skip now")||s.equals("atla")||s.equals("reklami gec")
-            ||s.equals("videoyu gec")||s.equals("reklami atla")||s.equals("跳过")
-            ||s.equals("跳过广告");
+            ||s.equals("skip now")||s.equals("skip this ad")||s.equals("skip advertisement")
+            ||s.equals("atla")||s.equals("gec")||s.equals("reklami gec")
+            ||s.equals("videoyu gec")||s.equals("reklami atla")||s.equals("reklami kapat")
+            ||s.equals("跳过")||s.equals("跳过广告");
+    }
+    static boolean skipIconLabel(String raw){
+        if(raw==null)return false;
+        String s=raw.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+","");
+        return s.equals("»")||s.equals("››")||s.equals(">>")||s.equals("❯❯")
+            ||s.equals("⏭")||s.equals("⏩")||s.equals("⏭️")||s.equals("⏩️");
     }
     static boolean closeLabel(String raw){
         String s=norm(raw);

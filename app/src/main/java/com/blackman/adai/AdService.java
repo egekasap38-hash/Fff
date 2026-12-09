@@ -132,27 +132,31 @@ public class AdService extends AccessibilityService {
                     }
                     final Text ocrResult=recognized;
                     visionWorker.execute(()->{
-                        Vision.Hit hit=null;boolean skipCandidate=false;
+                        Vision.Hit hit=null;boolean skipCandidate=false;String hitSource="";
                         try{
                             if(closeDialog){
                                 hit=Vision.textAction(ocrResult,image.getWidth(),image.getHeight(),false,true,keepReward);
+                                hitSource=keepReward?"OCR_REWARD_CONTINUE":"OCR_CONFIRM_CLOSE";
                             }else{
-                                hit=textSkip;skipCandidate=hit!=null;
-                                if(hit==null)hit=textClose;
-                                if(hit==null&&!Vision.installLandingLayout(image)&&Store.prefs(this).getBoolean("yolo",true)&&yolo!=null){
-                                    hit=yolo.findSkipButton(image);
+                                hit=textSkip;skipCandidate=hit!=null;if(hit!=null)hitSource="OCR_SKIP_TEXT";
+                                if(hit==null){hit=textClose;if(hit!=null)hitSource="OCR_CLOSE_TEXT";}
+                                boolean installLanding=Vision.installLandingLayout(image);
+                                if(hit==null&&!installLanding&&Store.prefs(this).getBoolean("yolo",true)&&yolo!=null){
+                                    hit=yolo.findSkipButton(image);skipCandidate=hit!=null;if(hit!=null)hitSource="YOLO_SKIP";
                                 }
-                                if(hit==null)hit=Vision.find(image);
-                                if(Vision.touchesCTA(ocrResult,hit))hit=null;
+                                if(hit==null){hit=Vision.findSkipIcon(image);skipCandidate=hit!=null;if(hit!=null)hitSource="DOUBLE_CHEVRON_SKIP";}
+                                if(hit==null){hit=Vision.findCloseIcon(image);if(hit!=null)hitSource="X_ICON";}
+                                if(hit==null){hit=Vision.find(image);if(hit!=null)hitSource="LEGACY_X_TEMPLATE";}
+                                if(Vision.touchesCTA(ocrResult,hit)){hit=null;hitSource="";}
                             }
                         }catch(Throwable t){visualError("Vision detector error: "+t.getClass().getSimpleName());}
-                        final Vision.Hit found=hit;final boolean foundSkip=skipCandidate;
+                        final Vision.Hit found=hit;final boolean foundSkip=skipCandidate;final String foundSource=hitSource;
                         h.post(()->{
                             try{
                                 int current=currentAdState(pkg,window);
                                 if(generation!=actionGeneration||current<0||SystemClock.elapsedRealtime()-capturedAt>5000)return;
                                 if(!closeDialog&&((current&2)!=0||(current&4)!=0))return;
-                                if(found!=null)handleVision(pkg,found,closeDialog,foundSkip,keepReward);
+                                if(found!=null)handleVision(pkg,found,closeDialog,foundSkip,keepReward,foundSource);
                                 else diagnostic(closeDialog?"DIALOG_NO_ACTION":"AD_NO_SAFE_BUTTON");
                             }finally{image.recycle();visionBusy=false;}
                         });
@@ -165,7 +169,7 @@ public class AdService extends AccessibilityService {
             image.recycle();visionBusy=false;visualError("OCR unavailable: "+e.getClass().getSimpleName());
         }
     }
-    private void handleVision(String pkg,Vision.Hit hit,boolean closeConfirmation,boolean skipCandidate,boolean keepReward){
+    private void handleVision(String pkg,Vision.Hit hit,boolean closeConfirmation,boolean skipCandidate,boolean keepReward,String hitSource){
         long now=SystemClock.elapsedRealtime();
         if(!pkg.equals(visualTarget)){clearVision();visualTarget=pkg;}
         if(Math.abs(hit.x-vx)<=16&&Math.abs(hit.y-vy)<=16&&now-visualSeen<5500)visualMatches++;
@@ -189,7 +193,7 @@ public class AdService extends AccessibilityService {
         Path path=new Path();path.moveTo(hit.x,hit.y);
         boolean accepted=dispatchGesture(new GestureDescription.Builder()
             .addStroke(new GestureDescription.StrokeDescription(path,0,65)).build(),null,null);
-        Store.log(this,(keepReward?"Reward continue tap ":skipCandidate?"Visual SKIP tap ":"Visual close tap ")+hit.x+","+hit.y+" score="+Math.round(hit.score)+" accepted="+accepted);
+        Store.log(this,"Tap source="+hitSource+" type="+(keepReward?"REWARD_CONTINUE":skipCandidate?"SKIP":"CLOSE")+" at="+hit.x+","+hit.y+" score="+Math.round(hit.score)+" accepted="+accepted);
     }
 
     private final Runnable tick=new Runnable(){
